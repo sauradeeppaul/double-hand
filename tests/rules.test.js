@@ -1,13 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createSettings, createState } from '../src/engine/state.js';
+import { createSettings, createState, resetRoundState } from '../src/engine/state.js';
+import { createDeck, getVisibleTrumpForPlayer, sortHandsForVisibility } from '../src/engine/deck.js';
 import {
-  nextPlayer,
-  evaluateTrickWinner,
+  applyAuctionAction,
   applyCardPlay,
+  applyCleanSweepCall,
+  canOpenTrump,
+  evaluateTrickWinner,
+  finishRoundState,
+  getKnownTrump,
+  getLegalCards,
+  getMinNextBid,
+  nextPlayer,
   resolveTrickOutcome,
-  finishRoundState
+  revealHiddenTrump
 } from '../src/engine/rules.js';
 import { createScheduler } from '../src/game/scheduler.js';
 import { createGameController } from '../src/game/controller.js';
@@ -15,7 +23,7 @@ import { createGameController } from '../src/game/controller.js';
 const C = (suit, rank) => ({ id: `${suit}-${rank}`, suit, rank });
 
 function createMockUI() {
-  const calls = { toasts: [], coach: [], banners: [], modalsOpened: [], modalsClosed: [] };
+  const calls = { toasts: [], coach: [], banners: [], modalsOpened: [], modalsClosed: [], summaries: [] };
   return {
     calls,
     renderAll() {},
@@ -28,41 +36,192 @@ function createMockUI() {
     syncCoachModeUI() {},
     openModal(id) { calls.modalsOpened.push(id); },
     closeModal(id) { calls.modalsClosed.push(id); },
-    renderRoundSummary() {},
+    renderRoundSummary(summary) { calls.summaries.push(summary); },
     updateTurnCoachTip() {}
   };
 }
 
-test('evaluateTrickWinner respects trump cuts and led suit', () => {
-  const trick1 = [
-    { player: 0, card: C('hearts', 10) },
-    { player: 1, card: C('hearts', 14) },
-    { player: 2, card: C('clubs', 14) },
-    { player: 3, card: C('spades', 2) }
-  ];
-  assert.equal(evaluateTrickWinner(trick1, 'spades').player, 3);
-  assert.equal(evaluateTrickWinner(trick1, 'diamonds').player, 1);
+test('point-calling auction enforces min 8, sequential raises, pass lockout, and all-pass fallback', () => {
+  const state = createState();
+  const settings = createSettings();
+  resetRoundState(state, settings, 0, createDeck());
+  state.phase = 'bidding';
+
+  // Reject bid below 8 or out of turn
+  assert.equal(applyAuctionAction(state, 1, { type: 'bid', amount: 8 }).ok, false);
+  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 7 }).ok, false);
+
+  // South calls 8, East passes, North raises to 9, West passes, South passes -> North wins at 9
+  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 8 }).nextBidder, 1);
+  assert.equal(getMinNextBid(state), 9);
+  assert.equal(applyAuctionAction(state, 1, { type: 'pass' }).nextBidder, 2);
+  assert.equal(applyAuctionAction(state, 2, { type: 'bid', amount: 9 }).nextBidder, 3);
+  assert.equal(applyAuctionAction(state, 3, { type: 'pass' }).nextBidder, 0); // skips passed East (1) back to South (0)
+
+  const doneRes = applyAuctionAction(state, 0, { type: 'pass' });
+  assert.equal(doneRes.ok, true);
+  assert.equal(doneRes.done, true);
+  assert.equal(doneRes.winner, 2);
+  assert.equal(doneRes.bid, 9);
+  assert.equal(state.trumpCaller, 2);
+  assert.equal(state.callingTeam, 0);
+
+  // All 4 players pass -> firstBidder (next to Dealer) is forced onto minimum call 8
+  resetRoundState(state, settings, 1, createDeck());
+  state.phase = 'bidding';
+  assert.equal(applyAuctionAction(state, 1, { type: 'pass' }).done, false);
+  assert.equal(applyAuctionAction(state, 2, { type: 'pass' }).done, false);
+  assert.equal(applyAuctionAction(state, 3, { type: 'pass' }).done, false);
+  const forcedRes = applyAuctionAction(state, 0, { type: 'pass' });
+  assert.equal(forcedRes.done, true);
+  assert.equal(forcedRes.forced, true);
+  assert.equal(forcedRes.winner, 1);
+  assert.equal(forcedRes.bid, 8);
 });
 
-test('applyCardPlay enforces following suit and records voids', () => {
+test('post-deal 13 Clean Sweep override transfers caller and resets hidden trump for re-placement', () => {
   const state = createState();
+  state.bid = 9;
+  state.trumpCaller = 1;
+  state.callingTeam = 1;
+  state.trump = 'clubs';
+  state.trumpRevealed = false;
+
+  const res = applyCleanSweepCall(state, 0);
+  assert.equal(res.ok, true);
+  assert.equal(state.bid, 13);
+  assert.equal(state.trumpCaller, 0);
+  assert.equal(state.callingTeam, 0);
+  assert.equal(state.trump, null);
+});
+
+test('hidden trump acts as plain suit until opened, enforces must-play-trump on reveal, and is non-retroactive', () => {
+  // 1. While trump is hidden, a discard of the hidden trump suit does NOT cut the led suit
+  const hiddenTrick = [
+    { player: 0, card: C('hearts', 10), trumpActive: false },
+    { player: 1, card: C('hearts', 14), trumpActive: false },
+    { player: 2, card: C('spades', 13), trumpActive: false },
+    { player: 3, card: C('hearts', 4), trumpActive: false }
+  ];
+  assert.equal(evaluateTrickWinner(hiddenTrick, 'spades', false).player, 1);
+
+  // 2. Non-retroactive mid-trick reveal: Player 1 discarded K♠ while hidden; Player 2 opens trump and cuts with 3♠ -> 3♠ wins!
+  const midRevealTrick = [
+    { player: 0, card: C('hearts', 14), trumpActive: false },
+    { player: 1, card: C('spades', 13), trumpActive: false },
+    { player: 2, card: C('spades', 3), trumpActive: true },
+    { player: 3, card: C('hearts', 8), trumpActive: true }
+  ];
+  assert.equal(evaluateTrickWinner(midRevealTrick, 'spades', false).player, 2);
+
+  // 3. If the led suit itself was the hidden trump (A♠ led before reveal) and trump is opened mid-trick, A♠ still wins!
+  const ledHiddenTrumpTrick = [
+    { player: 0, card: C('spades', 14), trumpActive: false },
+    { player: 1, card: C('spades', 5), trumpActive: false },
+    { player: 2, card: C('clubs', 9), trumpActive: true },
+    { player: 3, card: C('spades', 10), trumpActive: true }
+  ];
+  assert.equal(evaluateTrickWinner(ledHiddenTrumpTrick, 'spades', false).player, 0);
+
+  // 4. Opening trump requires being void in led suit and forces playing a trump if held
+  const state = createState();
+  state.phase = 'playing';
   state.trump = 'spades';
-  state.hands[0] = [C('hearts', 5), C('spades', 14)];
-  state.hands[1] = [C('clubs', 9), C('spades', 3)];
-  state.currentTrick = [{ player: 2, card: C('hearts', 10) }];
+  state.trumpCaller = 1;
+  state.trumpRevealed = false;
+  state.currentTurn = 0;
+  state.currentTrick = [{ player: 3, card: C('hearts', 12), trumpActive: false }];
+  state.hands[0] = [C('hearts', 4), C('spades', 6), C('clubs', 9)];
 
-  const illegal = applyCardPlay(state, 0, 'spades-14');
-  assert.equal(illegal.ok, false);
-  assert.equal(illegal.reason, 'must_follow_suit');
+  // Not void in hearts -> cannot open trump
+  assert.equal(canOpenTrump(state, 0), false);
+  assert.equal(revealHiddenTrump(state, 0).ok, false);
 
-  const legalFollow = applyCardPlay(state, 0, 'hearts-5');
-  assert.equal(legalFollow.ok, true);
-  assert.equal(state.playedBySuit.hearts.has(5), true);
-  assert.equal(state.voids[0].has('hearts'), false);
+  // Now void in hearts -> can open trump, and must play spades-6
+  state.hands[0] = [C('spades', 6), C('clubs', 9)];
+  assert.equal(canOpenTrump(state, 0), true);
+  const rev = revealHiddenTrump(state, 0);
+  assert.equal(rev.ok, true);
+  assert.equal(rev.hasTrumpToPlay, true);
+  assert.equal(state.trumpRevealed, true);
+  assert.deepEqual(getLegalCards(state, 0).map(c => c.id), ['spades-6']);
 
-  const voidCut = applyCardPlay(state, 1, 'spades-3');
-  assert.equal(voidCut.ok, true);
-  assert.equal(state.voids[1].has('hearts'), true);
+  const badPlay = applyCardPlay(state, 0, 'clubs-9');
+  assert.equal(badPlay.ok, false);
+  assert.equal(badPlay.reason, 'must_play_trump');
+
+  const goodPlay = applyCardPlay(state, 0, 'spades-6');
+  assert.equal(goodPlay.ok, true);
+  assert.equal(state.mustPlayTrumpPlayer, null);
+});
+
+test('anti-leak visibility never exposes AI hidden trump via getKnownTrump or hand sorting', () => {
+  const state = createState();
+  state.trump = 'clubs';
+  state.trumpCaller = 1; // East is Caller
+  state.trumpRevealed = false;
+  state.hands[0] = [C('clubs', 2), C('spades', 14), C('hearts', 10)];
+  state.hands[1] = [C('clubs', 3), C('spades', 13)];
+
+  assert.equal(getKnownTrump(state, 0), null);
+  assert.equal(getVisibleTrumpForPlayer(state, 0), null);
+  assert.equal(getKnownTrump(state, 1), 'clubs');
+  assert.equal(getVisibleTrumpForPlayer(state, 1), 'clubs');
+
+  sortHandsForVisibility(state);
+  // South's hand sorts normally (Spades before Clubs) without floating Clubs to the front
+  assert.equal(state.hands[0][0].suit, 'spades');
+  // East (Caller) gets their own secret trump sorted first
+  assert.equal(state.hands[1][0].suit, 'clubs');
+
+  // Once revealed, South also sees Clubs sorted first
+  state.trumpRevealed = true;
+  sortHandsForVisibility(state);
+  assert.equal(state.hands[0][0].suit, 'clubs');
+});
+
+test('finishRoundState awards +call/-call (no camping bonus), ±26 on 13 Clean Sweep, and match win at 70', () => {
+  const state = createState();
+  const settings = createSettings(); // targetScore = 70
+
+  // 1. Calling 8 and winning 11 tricks still scores +8 (tricks called, NOT +11), defenders +0
+  state.trumpCaller = 0;
+  state.callingTeam = 0;
+  state.bid = 8;
+  state.teamTricks = [11, 2];
+  let summary = finishRoundState(state, settings);
+  assert.equal(summary.scoreDelta, 8);
+  assert.deepEqual(state.matchScore, [8, 0]);
+
+  // 2. Opponents call 10 and capture 9 -> Opponents lose -10, Team 0 stays at 8
+  state.trumpCaller = 1;
+  state.callingTeam = 1;
+  state.bid = 10;
+  state.teamTricks = [4, 9];
+  summary = finishRoundState(state, settings);
+  assert.equal(summary.scoreDelta, -10);
+  assert.deepEqual(state.matchScore, [8, -10]);
+
+  // 3. Team 0 calls 13 Clean Sweep and captures 12 -> -26 penalty
+  state.trumpCaller = 2;
+  state.callingTeam = 0;
+  state.bid = 13;
+  state.teamTricks = [12, 1];
+  summary = finishRoundState(state, settings);
+  assert.equal(summary.scoreDelta, -26);
+  assert.deepEqual(state.matchScore, [-18, -10]);
+
+  // 4. Team 0 reaches 70 via +26 Clean Sweep -> matchWinner === 0
+  state.matchScore = [50, 10];
+  state.trumpCaller = 0;
+  state.callingTeam = 0;
+  state.bid = 13;
+  state.teamTricks = [13, 0];
+  summary = finishRoundState(state, settings);
+  assert.equal(summary.scoreDelta, 26);
+  assert.deepEqual(state.matchScore, [76, 10]);
+  assert.equal(state.matchWinner, 0);
+  assert.equal(summary.matchWinner, 0);
 });
 
 test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', () => {
@@ -70,13 +229,14 @@ test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', 
   const settings = createSettings();
   settings.noAcePickup = true;
   state.trump = 'spades';
+  state.trumpRevealed = true;
 
   // Trick 1: South wins with A♥ -> starts streak
   state.currentTrick = [
-    { player: 0, card: C('hearts', 14) },
-    { player: 1, card: C('hearts', 2) },
-    { player: 2, card: C('hearts', 3) },
-    { player: 3, card: C('hearts', 4) }
+    { player: 0, card: C('hearts', 14), trumpActive: true },
+    { player: 1, card: C('hearts', 2), trumpActive: true },
+    { player: 2, card: C('hearts', 3), trumpActive: true },
+    { player: 3, card: C('hearts', 4), trumpActive: true }
   ];
   let out = resolveTrickOutcome(state, settings);
   assert.equal(out.type, 'streakChange');
@@ -85,10 +245,10 @@ test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', 
 
   // Trick 2: South wins again with A♦ -> Ace-blocked!
   state.currentTrick = [
-    { player: 0, card: C('diamonds', 14) },
-    { player: 1, card: C('diamonds', 2) },
-    { player: 2, card: C('diamonds', 3) },
-    { player: 3, card: C('diamonds', 4) }
+    { player: 0, card: C('diamonds', 14), trumpActive: true },
+    { player: 1, card: C('diamonds', 2), trumpActive: true },
+    { player: 2, card: C('diamonds', 3), trumpActive: true },
+    { player: 3, card: C('diamonds', 4), trumpActive: true }
   ];
   out = resolveTrickOutcome(state, settings);
   assert.equal(out.type, 'aceBlocked');
@@ -98,10 +258,10 @@ test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', 
 
   // Trick 3: South wins with K♦ -> sweeps all 3!
   state.currentTrick = [
-    { player: 0, card: C('diamonds', 13) },
-    { player: 1, card: C('diamonds', 5) },
-    { player: 2, card: C('diamonds', 6) },
-    { player: 3, card: C('diamonds', 7) }
+    { player: 0, card: C('diamonds', 13), trumpActive: true },
+    { player: 1, card: C('diamonds', 5), trumpActive: true },
+    { player: 2, card: C('diamonds', 6), trumpActive: true },
+    { player: 3, card: C('diamonds', 7), trumpActive: true }
   ];
   out = resolveTrickOutcome(state, settings);
   assert.equal(out.type, 'doubleHand');
@@ -114,10 +274,10 @@ test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', 
   state.unclaimedPile = 4;
   state.streakPlayer = 0;
   state.currentTrick = [
-    { player: 0, card: C('clubs', 14) },
-    { player: 1, card: C('clubs', 2) },
-    { player: 2, card: C('clubs', 3) },
-    { player: 3, card: C('clubs', 4) }
+    { player: 0, card: C('clubs', 14), trumpActive: true },
+    { player: 1, card: C('clubs', 2), trumpActive: true },
+    { player: 2, card: C('clubs', 3), trumpActive: true },
+    { player: 3, card: C('clubs', 4), trumpActive: true }
   ];
   out = resolveTrickOutcome(state, settings);
   assert.equal(out.type, 'final13');
@@ -125,7 +285,7 @@ test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', 
   assert.equal(state.teamTricks[0], 8);
 });
 
-test('mid-round direction toggle locks current roundDirection and rotates dealer to trumpCaller', () => {
+test('mid-round direction toggle locks current roundDirection and rotates dealer 1 seat', () => {
   const state = createState();
   const settings = createSettings();
   const scheduler = createScheduler(() => 'fast');
@@ -134,7 +294,9 @@ test('mid-round direction toggle locks current roundDirection and rotates dealer
 
   state.phase = 'playing';
   state.dealer = 3;
-  state.trumpCaller = 0;
+  state.trumpCaller = 2;
+  state.callingTeam = 0;
+  state.bid = 9;
   state.roundDirection = 'ccw';
 
   controller.updateSettings({ noAcePickup: false, direction: 'cw', speed: 'fast' });
@@ -142,13 +304,13 @@ test('mid-round direction toggle locks current roundDirection and rotates dealer
   assert.equal(nextPlayer(2, state.roundDirection), 3);
   assert.match(ui.calls.toasts.at(-1), /next round/);
 
-  state.teamTricks = [0, 13];
-  finishRoundState(state);
-  assert.equal(state.dealer, 0);
-  assert.equal(state.courts[1], 1);
+  state.teamTricks = [13, 0];
+  finishRoundState(state, settings);
+  assert.equal(state.dealer, 0); // rotated 1 seat CCW from 3 -> 0
+  assert.equal(state.cleanSweeps[0], 1);
 });
 
-test('scheduler cancels stale startNewMatch / double selectTrump cleanly', async () => {
+test('scheduler cancels stale startNewMatch and drives auction -> hidden trump -> slam13 -> play cleanly', async () => {
   const state = createState();
   const settings = createSettings();
   const fastSetTimeout = (fn) => setTimeout(fn, 0);
@@ -160,18 +322,31 @@ test('scheduler cancels stale startNewMatch / double selectTrump cleanly', async
   controller.startNewMatch();
   await new Promise(r => setTimeout(r, 25));
 
-  assert.equal(state.phase, 'chooseTrump');
+  assert.equal(state.phase, 'bidding');
+  assert.equal(state.bidding.currentBidder, 0);
   for (let p = 0; p < 4; p++) {
     assert.equal(state.hands[p].length, 5);
   }
 
+  // South calls 12 -> all 3 AIs pass (5-card AI maxBid <= 12) -> South chooses hidden trump
+  controller.submitBid(12);
+  await new Promise(r => setTimeout(r, 35));
+  assert.equal(state.phase, 'chooseTrump');
+  assert.equal(state.trumpCaller, 0);
+  assert.equal(state.bid, 12);
+
   controller.selectTrump('spades');
-  controller.selectTrump('hearts');
-  await new Promise(r => setTimeout(r, 25));
+  controller.selectTrump('hearts'); // duplicate ignored
+  await new Promise(r => setTimeout(r, 35));
 
   assert.equal(state.trump, 'spades');
-  assert.equal(state.phase, 'playing');
+  assert.equal(state.trumpRevealed, false);
+  assert.equal(state.phase, 'slam13');
   for (let p = 0; p < 4; p++) {
     assert.equal(state.hands[p].length, 13);
   }
+
+  await controller.declineCleanSweep13();
+  await new Promise(r => setTimeout(r, 25));
+  assert.equal(state.phase, 'playing');
 });

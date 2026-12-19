@@ -1,4 +1,4 @@
-import { nextPlayer } from '../engine/rules.js';
+import { getKnownTrump, nextPlayer } from '../engine/rules.js';
 
 export function unseenHigherCount(state, card, playerIdx) {
   const played = state.playedBySuit[card.suit];
@@ -13,6 +13,7 @@ export function unseenHigherCount(state, card, playerIdx) {
 }
 
 export function remainingUnseenInSuit(state, suit, playerIdx) {
+  if (!suit) return 0;
   const played = state.playedBySuit[suit];
   const myHand = state.hands[playerIdx];
   let count = 0;
@@ -41,23 +42,39 @@ export function getRemainingPlayersAfter(state, playerIdx) {
 }
 
 export function opponentsHaveTrump(state, playerIdx, targets) {
-  const trumpsOut = remainingUnseenInSuit(state, state.trump, playerIdx);
+  const knownTrump = getKnownTrump(state, playerIdx);
+  if (!knownTrump) {
+    // When trump suit is unknown, assume opponents likely still hold trumps early/mid round
+    return state.tricksPlayed < 11;
+  }
+  const trumpsOut = remainingUnseenInSuit(state, knownTrump, playerIdx);
   if (trumpsOut === 0) return false;
-  return targets.some(t => !state.voids[t].has(state.trump));
+  return targets.some(t => !state.voids[t].has(knownTrump));
 }
 
 export function hasKnownCutThreat(state, suit, playerIdx, targets) {
-  if (suit === state.trump) return false;
-  const trumpsOut = remainingUnseenInSuit(state, state.trump, playerIdx);
-  if (trumpsOut === 0) return false;
-  return targets.some(t => state.voids[t].has(suit) && !state.voids[t].has(state.trump));
+  const knownTrump = getKnownTrump(state, playerIdx);
+  if (knownTrump) {
+    if (suit === knownTrump) return false;
+    const trumpsOut = remainingUnseenInSuit(state, knownTrump, playerIdx);
+    if (trumpsOut === 0) return false;
+    return targets.some(t => state.voids[t].has(suit) && !state.voids[t].has(knownTrump));
+  }
+  // Trump is hidden from playerIdx: any opponent void in `suit` could open trump and cut
+  return targets.some(t => state.voids[t].has(suit));
 }
 
 export function isSafeAgainstOpponents(state, card, playerIdx, oppTargets) {
   if (oppTargets.length === 0) return true;
-  if (card.suit === state.trump) {
-    return unseenHigherCount(state, card, playerIdx) === 0 || oppTargets.every(t => state.voids[t].has(state.trump));
+  const knownTrump = getKnownTrump(state, playerIdx);
+
+  if (knownTrump && card.suit === knownTrump) {
+    // Note: while trump is STILL hidden, a hidden trump only acts as trump if led (or opened).
+    // Even as a led plain suit, unseenHigherCount === 0 guarantees nobody can beat it in suit,
+    // unless an opponent void in knownTrump opens trump (which IS knownTrump, so they have 0 trumps!).
+    return unseenHigherCount(state, card, playerIdx) === 0 || oppTargets.every(t => state.voids[t].has(knownTrump));
   }
+
   if (unseenHigherCount(state, card, playerIdx) > 0) return false;
   if (hasKnownCutThreat(state, card.suit, playerIdx, oppTargets)) return false;
   return true;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Double Hand (Double Sir) — Learn & Play</title>
+  <title>Double Hand — Learn & Play</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,80 +13,91 @@
 <body class="felt-surface flex flex-col">
 
   <!-- TOP HUD BAR -->
-  <header class="w-full bg-black/45 backdrop-blur-md border-b border-amber-400/20 px-2.5 py-1.5 sm:px-5 sm:py-2.5 z-30 shrink-0">
+  <header class="w-full bg-black/45 backdrop-blur-md border-b border-amber-400/20 px-2 py-1.5 sm:px-5 sm:py-2.5 z-30 shrink-0">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
       <!-- Brand & Round -->
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-emerald-950 flex items-center justify-center font-display font-extrabold text-sm sm:text-lg shadow-md">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="w-6 h-6 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-emerald-950 flex items-center justify-center font-display font-extrabold text-xs sm:text-lg shadow-md">
           DH
         </div>
         <div>
-          <h1 class="font-display font-bold text-sm sm:text-lg leading-tight text-amber-200 tracking-wide">Double Hand</h1>
-          <div class="text-[10px] sm:text-[11px] text-emerald-200/80 flex items-center gap-1">
-            <span id="hud-round">Round 1</span>
+          <h1 class="font-display font-bold text-xs sm:text-lg leading-tight text-amber-200 tracking-wide whitespace-nowrap">Double Hand</h1>
+          <div class="text-[10px] sm:text-[11px] text-emerald-200/80 flex items-center gap-1 leading-tight">
+            <span id="hud-round">R1</span>
             <span>•</span>
             <span id="hud-direction">CCW ↺</span>
           </div>
         </div>
       </div>
 
-      <!-- Trump Badge & Scoreboard -->
-      <div class="flex items-center gap-1.5 sm:gap-4 order-3 md:order-2 w-full md:w-auto justify-between md:justify-center pt-1 md:pt-0 border-t md:border-t-0 border-white/10">
+      <!-- Trump, Call, & Match Scoreboard -->
+      <div class="flex items-center gap-1.5 sm:gap-3 order-3 md:order-2 w-full md:w-auto justify-between md:justify-center pt-1 md:pt-0 border-t md:border-t-0 border-white/10">
         <!-- Trump Suit Indicator -->
-        <div id="hud-trump-box" class="flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-lg sm:rounded-xl bg-emerald-950/80 border border-amber-400/40 shadow-inner">
+        <div id="hud-trump-box" class="flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg sm:rounded-xl bg-emerald-950/80 border border-amber-400/40 shadow-inner whitespace-nowrap">
           <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-amber-300/80 font-semibold">Trump</span>
-          <span id="hud-trump-value" class="font-bold text-xs sm:text-base text-white flex items-center gap-1">—</span>
+          <span id="hud-trump-value" class="font-bold text-[11px] sm:text-sm text-white flex items-center gap-1">—</span>
         </div>
 
-        <!-- Scoreboard -->
-        <div class="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-sm bg-black/35 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-lg sm:rounded-xl border border-white/10">
+        <!-- Active Call Indicator -->
+        <div id="hud-call-box" class="flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg sm:rounded-xl bg-emerald-950/80 border border-emerald-400/35 shadow-inner whitespace-nowrap">
+          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-emerald-300/85 font-semibold">Call</span>
+          <span id="hud-call-value" class="font-bold text-[11px] sm:text-sm text-amber-200">Min 8</span>
+        </div>
+
+        <!-- Match Points & Current Round Tricks -->
+        <div id="hud-score-box" class="flex items-center gap-1 sm:gap-3 text-[11px] sm:text-xs bg-black/35 px-2 py-0.5 sm:px-3 sm:py-1 rounded-lg sm:rounded-xl border border-white/10 whitespace-nowrap">
           <div class="flex items-center gap-1">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span class="text-emerald-200 font-medium">You:</span>
-            <span id="score-us-tricks" class="font-extrabold text-white text-xs sm:text-base">0</span>
-            <span class="text-[9px] sm:text-[10px] text-emerald-300/75 whitespace-nowrap" id="score-us-meta">(R:0 C:0)</span>
+            <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="text-emerald-200 font-medium">You</span>
+            <span id="score-us-points" class="font-extrabold text-white">0/70</span>
+            <span class="text-[9px] sm:text-[10px] text-emerald-300/80">(T:<span id="score-us-tricks">0</span>)</span>
           </div>
           <span class="text-white/25">|</span>
           <div class="flex items-center gap-1">
-            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-            <span class="text-rose-200 font-medium">Opp:</span>
-            <span id="score-them-tricks" class="font-extrabold text-white text-xs sm:text-base">0</span>
-            <span class="text-[9px] sm:text-[10px] text-rose-300/75 whitespace-nowrap" id="score-them-meta">(R:0 C:0)</span>
+            <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-rose-400"></span>
+            <span class="text-rose-200 font-medium">Opp</span>
+            <span id="score-them-points" class="font-extrabold text-white">0/70</span>
+            <span class="text-[9px] sm:text-[10px] text-rose-300/80">(T:<span id="score-them-tricks">0</span>)</span>
           </div>
         </div>
       </div>
 
-      <!-- Action Buttons -->
+      <!-- Action Buttons (Explicit text labels on phones so Coach & Options are unmistakable) -->
       <div class="flex items-center gap-1 sm:gap-1.5 order-2 md:order-3">
-        <button id="btn-coach" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition flex items-center gap-1" title="Toggle Coach Mode">
-          <span>🎓</span><span class="hidden lg:inline">Coach: ON</span>
+        <button id="btn-coach" type="button" aria-pressed="true" class="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-sky-500/25 text-sky-100 border border-sky-400/50 hover:bg-sky-500/35 transition flex items-center gap-1 whitespace-nowrap" title="Toggle Coach Tips">
+          <span>🎓</span><span>Coach: ON</span>
         </button>
-        <button id="btn-hint" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/40 hover:bg-amber-400/30 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1" title="Get Strategic Hint">
-          <span>💡</span><span class="hidden sm:inline">Hint</span>
+        <button id="btn-hint" type="button" class="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/40 hover:bg-amber-400/30 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 whitespace-nowrap" title="Get Strategic Hint">
+          <span>💡</span><span>Hint</span>
         </button>
-        <button id="btn-rules" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition">
+        <button id="btn-rules" type="button" class="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition whitespace-nowrap">
           Rules
         </button>
-        <button id="btn-settings" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition" title="Settings & House Rules">
-          ⚙️
+        <button id="btn-settings" type="button" class="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition flex items-center gap-1 whitespace-nowrap" title="Options & House Rules">
+          <span>⚙️</span><span>Options</span>
         </button>
-        <button id="btn-new-match" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
-          New
+        <button id="btn-new-match" type="button" class="hidden lg:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition whitespace-nowrap">
+          New Match
         </button>
       </div>
     </div>
   </header>
 
-  <!-- LIVE COACH TIP BAR -->
-  <div id="coach-bar" class="w-full bg-sky-950/75 border-b border-sky-400/25 px-3 py-1.5 text-center transition-all shrink-0">
-    <div class="max-w-4xl mx-auto flex items-start sm:items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm text-sky-100 leading-snug">
-      <span class="text-sky-300 font-bold shrink-0">🎓 Coach:</span>
-      <span id="coach-text" class="text-left sm:text-center">Welcome to Double Hand! You are the Trump Caller for Round 1.</span>
+  <!-- LIVE COACH TIP BAR (With direct 1-tap Hide button on the banner itself) -->
+  <div id="coach-bar" class="w-full bg-sky-950/80 border-b border-sky-400/25 px-2.5 sm:px-4 py-1.5 transition-all shrink-0">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 text-[11px] sm:text-sm text-sky-100 leading-snug">
+      <div class="flex items-start sm:items-center gap-1.5 min-w-0 flex-1 sm:justify-center">
+        <span class="text-sky-300 font-bold shrink-0">🎓 Coach:</span>
+        <span id="coach-text" class="text-left sm:text-center">Welcome to Double Hand! Call your points (8+) to place Hidden Trump.</span>
+      </div>
+      <button id="btn-coach-hide" type="button" class="shrink-0 px-2 py-0.5 rounded-md bg-sky-900/90 hover:bg-sky-800 text-sky-100 border border-sky-300/35 text-[10px] sm:text-xs font-semibold whitespace-nowrap transition" title="Hide Coach Tips">
+        ✕ Hide
+      </button>
     </div>
   </div>
 
   <!-- MAIN GAME TABLE -->
-  <main class="flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-2 sm:px-4 py-1.5 sm:py-3 relative">
+  <main class="flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-2 sm:px-4 py-1 sm:py-3 relative">
 
     <!-- TABLE STAGE: Pile Strip/Dock + North/West/East + Compass Arena -->
     <section class="relative flex-1 flex items-center justify-center w-full py-1">
@@ -118,7 +129,7 @@
             <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
             <span class="font-semibold text-emerald-100 whitespace-nowrap">Partner (N)</span>
             <span id="cards-count-2" class="text-[10px] sm:text-[11px] bg-white/10 px-1.5 py-0.5 rounded text-emerald-200">0</span>
-            <span id="role-2" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+            <span id="role-2" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 whitespace-nowrap"></span>
             <span id="streak-2" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse">🔥 1/2</span>
           </div>
         </div>
@@ -131,7 +142,7 @@
               <span class="font-semibold text-rose-100">West</span>
             </div>
             <span id="cards-count-3" class="text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-rose-200 whitespace-nowrap">0 cards</span>
-            <span id="role-3" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+            <span id="role-3" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 whitespace-nowrap"></span>
             <span id="streak-3" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse whitespace-nowrap">🔥 1/2</span>
           </div>
         </div>
@@ -155,47 +166,101 @@
               <span class="font-semibold text-rose-100">East</span>
             </div>
             <span id="cards-count-1" class="text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-rose-200 whitespace-nowrap">0 cards</span>
-            <span id="role-1" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+            <span id="role-1" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 whitespace-nowrap"></span>
             <span id="streak-1" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse whitespace-nowrap">🔥 1/2</span>
           </div>
         </div>
 
       </div>
 
-      <!-- TRUMP SELECTION OVERLAY (Centered over empty table while 5 cards remain visible below) -->
-      <div id="trump-selector" class="hidden absolute inset-x-2 top-1/2 -translate-y-1/2 max-w-md mx-auto px-4 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/75 shadow-2xl text-center z-20 backdrop-blur-sm">
-        <div class="text-amber-300 font-display font-bold text-base sm:text-lg mb-0.5">Choose the Trump Suit (Rang)</div>
-        <p class="text-[11px] sm:text-xs text-emerald-100/80 mb-2.5">Inspect your first 5 cards below and pick your strongest suit.</p>
+      <!-- PHASE 1 OVERLAY: POINT-CALLING AUCTION (8..13 or Pass) -->
+      <div id="bid-panel" class="hidden absolute inset-x-2 top-1/2 -translate-y-1/2 max-w-md mx-auto px-3.5 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/80 shadow-2xl text-center z-20 backdrop-blur-md">
+        <div id="bid-panel-title" class="text-amber-300 font-display font-bold text-base sm:text-lg leading-tight">Call Your Points (Tricks)</div>
+        <p id="bid-panel-subtitle" class="text-[11px] sm:text-xs text-emerald-100/85 mt-0.5 mb-2">Minimum call is 8 tricks. High caller places Hidden Trump (Rang).</p>
+
+        <!-- Live 4-player auction status strip -->
+        <div class="flex flex-wrap items-center justify-center gap-1.5 mb-2.5">
+          <span id="bid-chip-0" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-emerald-950">You: —</span>
+          <span id="bid-chip-1" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/35 text-emerald-100/75 border border-white/10">East: —</span>
+          <span id="bid-chip-2" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/35 text-emerald-100/75 border border-white/10">North: —</span>
+          <span id="bid-chip-3" class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/35 text-emerald-100/75 border border-white/10">West: —</span>
+        </div>
+
+        <!-- Call buttons 8..13 -->
+        <div class="grid grid-cols-6 gap-1.5 mb-2">
+          <button type="button" data-bid-amount="8" class="py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 font-extrabold text-sm shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">8</button>
+          <button type="button" data-bid-amount="9" class="py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 font-extrabold text-sm shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">9</button>
+          <button type="button" data-bid-amount="10" class="py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 font-extrabold text-sm shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">10</button>
+          <button type="button" data-bid-amount="11" class="py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 font-extrabold text-sm shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">11</button>
+          <button type="button" data-bid-amount="12" class="py-2 rounded-xl bg-white hover:bg-amber-50 text-emerald-950 font-extrabold text-sm shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">12</button>
+          <button type="button" data-bid-amount="13" class="py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-emerald-950 font-extrabold text-xs leading-tight shadow transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed flex flex-col items-center justify-center">
+            <span>13</span>
+            <span class="text-[8px] font-bold opacity-80">±26</span>
+          </button>
+        </div>
+
+        <button id="btn-bid-pass" type="button" class="w-full py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/20 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          Pass
+        </button>
+      </div>
+
+      <!-- PHASE 2 OVERLAY: HIDDEN TRUMP SELECTION (RANG) -->
+      <div id="trump-selector" class="hidden absolute inset-x-2 top-1/2 -translate-y-1/2 max-w-md mx-auto px-4 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/75 shadow-2xl text-center z-20 backdrop-blur-md">
+        <div class="text-amber-300 font-display font-bold text-base sm:text-lg mb-0.5">Place Hidden Trump (Rang)</div>
+        <p id="trump-selector-subtitle" class="text-[11px] sm:text-xs text-emerald-100/80 mb-2.5">Pick your strongest suit. It stays hidden and acts like a regular suit until opened.</p>
         <div class="grid grid-cols-4 gap-2">
-          <button data-trump-suit="spades" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <button type="button" data-trump-suit="spades" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
             <span class="text-2xl leading-none">♠</span>
             <span class="text-[11px] mt-1">Spades</span>
           </button>
-          <button data-trump-suit="hearts" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <button type="button" data-trump-suit="hearts" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
             <span class="text-2xl leading-none">♥</span>
             <span class="text-[11px] mt-1">Hearts</span>
           </button>
-          <button data-trump-suit="diamonds" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <button type="button" data-trump-suit="diamonds" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
             <span class="text-2xl leading-none">♦</span>
             <span class="text-[11px] mt-1">Diamonds</span>
           </button>
-          <button data-trump-suit="clubs" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <button type="button" data-trump-suit="clubs" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
             <span class="text-2xl leading-none">♣</span>
             <span class="text-[11px] mt-1">Clubs</span>
           </button>
         </div>
       </div>
+
+      <!-- PHASE 3 OVERLAY: POST-DEAL 13 CLEAN SWEEP WINDOW -->
+      <div id="slam-panel" class="hidden absolute inset-x-2 top-1/2 -translate-y-1/2 max-w-md mx-auto px-3.5 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/80 shadow-2xl text-center z-20 backdrop-blur-md">
+        <div class="text-amber-300 font-display font-bold text-base sm:text-lg leading-tight">All 13 Cards Dealt</div>
+        <p id="slam-panel-desc" class="text-[11px] sm:text-xs text-emerald-100/85 mt-1 mb-2.5 leading-snug">
+          Start play with the current call, or declare a 13-trick Clean Sweep (±26 pts) and place Hidden Trump yourself.
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-skip-13" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-extrabold text-xs sm:text-sm shadow transition active:scale-95">
+            Start Round →
+          </button>
+          <button id="btn-call-13" type="button" class="py-2 px-2.5 rounded-xl bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-emerald-950 font-extrabold text-xs sm:text-sm shadow transition active:scale-95">
+            🔥 Call 13 (±26)
+          </button>
+        </div>
+      </div>
     </section>
 
-    <!-- SOUTH PLAYER (You) & HAND -->
+    <!-- SOUTH PLAYER (You), OPEN TRUMP ACTION, & HAND -->
     <section class="flex flex-col items-center w-full pb-1 sm:pb-2 shrink-0">
-      <div id="badge-0" class="flex items-center gap-1.5 sm:gap-2 px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-black/45 border border-emerald-400/40 text-[11px] sm:text-sm mb-1.5 transition-all">
-        <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400"></span>
-        <span class="font-bold text-white">You (South)</span>
-        <span id="cards-count-0" class="text-[10px] sm:text-[11px] bg-white/10 px-1.5 py-0.5 rounded text-emerald-200">0</span>
-        <span id="role-0" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
-        <span id="streak-0" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse whitespace-nowrap">🔥 1/2</span>
-        <span id="turn-indicator" class="hidden text-[10px] sm:text-[11px] font-bold text-amber-300 ml-0.5">• Your Turn!</span>
+      <div class="flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2 mb-1.5 max-w-full">
+        <div id="badge-0" class="flex items-center gap-1.5 sm:gap-2 px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-black/45 border border-emerald-400/40 text-[11px] sm:text-sm transition-all">
+          <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400"></span>
+          <span class="font-bold text-white">You (South)</span>
+          <span id="cards-count-0" class="text-[10px] sm:text-[11px] bg-white/10 px-1.5 py-0.5 rounded text-emerald-200">0</span>
+          <span id="role-0" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 whitespace-nowrap"></span>
+          <span id="streak-0" class="hidden text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse whitespace-nowrap">🔥 1/2</span>
+          <span id="turn-indicator" class="hidden text-[10px] sm:text-[11px] font-bold text-amber-300 ml-0.5">• Your Turn!</span>
+        </div>
+
+        <!-- Inline Open Trump action (appears only when South is void in led suit while Trump is hidden) -->
+        <button id="btn-open-trump" type="button" class="hidden px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-emerald-950 font-extrabold text-[11px] sm:text-xs shadow-lg border border-white transition active:scale-95 whitespace-nowrap">
+          🔓 Open Trump
+        </button>
       </div>
 
       <!-- Player Hand Container (2 tucked rows on phone, 1 seamless row on desktop) -->
@@ -211,12 +276,12 @@
       </div>
     </div>
 
+    <!-- TOAST MESSAGE (Anchored to top of <main> so it always sits cleanly below #coach-bar and far above #player-hand) -->
+    <div id="toast" class="absolute top-2 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none px-4 py-2 rounded-xl bg-slate-900/95 border border-amber-400/50 text-amber-100 text-xs sm:text-sm shadow-2xl w-max max-w-[92vw] sm:max-w-sm text-center"></div>
+
   </main>
 
-  <!-- TOAST MESSAGE (Top-center below coach bar so it never blocks coach hints or the player hand) -->
-  <div id="toast" class="fixed top-[132px] md:top-[108px] left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none px-4 py-2 rounded-xl bg-slate-900/95 border border-amber-400/50 text-amber-100 text-xs sm:text-sm shadow-2xl max-w-[90vw] sm:max-w-sm text-center"></div>
-
-  <!-- MODAL: ROUND SUMMARY -->
+  <!-- MODAL: ROUND & MATCH SUMMARY -->
   <div id="modal-round-end" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-emerald-950 border-2 border-amber-400/50 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
       <div id="round-end-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 mb-2">
@@ -230,47 +295,71 @@
           <div class="text-xs text-emerald-300 font-semibold">Your Team (S & N)</div>
           <div id="summary-us-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
           <div class="text-[11px] text-emerald-200/70">tricks captured</div>
+          <div id="summary-us-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/70</div>
         </div>
         <div class="p-3 rounded-2xl bg-black/35 border border-rose-400/30">
           <div class="text-xs text-rose-300 font-semibold">Opponents (E & W)</div>
           <div id="summary-them-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
           <div class="text-[11px] text-rose-200/70">tricks captured</div>
+          <div id="summary-them-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/70</div>
         </div>
       </div>
 
       <div id="summary-dealer-note" class="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-xl p-2.5 mb-5"></div>
 
-      <button id="btn-next-round" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-emerald-950 font-extrabold text-sm sm:text-base shadow-lg transition">
+      <button id="btn-next-round" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-emerald-950 font-extrabold text-sm sm:text-base shadow-lg transition">
         Deal Next Round →
       </button>
     </div>
   </div>
 
-  <!-- MODAL: SETTINGS & HOUSE RULES -->
+  <!-- MODAL: OPTIONS & HOUSE RULES -->
   <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="font-display font-bold text-xl text-amber-200">Settings & House Rules</h2>
-        <button data-close-modal="modal-settings" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+        <h2 class="font-display font-bold text-xl text-amber-200">Options & House Rules</h2>
+        <button type="button" data-close-modal="modal-settings" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
       </div>
 
-      <div class="space-y-4 text-sm">
+      <div class="space-y-3.5 text-sm">
+        <!-- Coach Mode Toggle -->
+        <label class="flex items-start justify-between gap-3 p-3 rounded-2xl bg-sky-500/10 border border-sky-400/30 cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">Show Coach Tips</div>
+            <div class="text-xs text-slate-300 mt-0.5">Display live strategy guidance at the top of the screen. You can also tap "✕ Hide" directly on the Coach bar anytime.</div>
+          </div>
+          <input type="checkbox" id="opt-coach-mode" checked class="mt-1 w-5 h-5 accent-sky-400 rounded cursor-pointer shrink-0">
+        </label>
+
+        <!-- Match Target Score -->
+        <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div>
+            <div class="font-semibold text-white">Match Target Score</div>
+            <div class="text-xs text-slate-300 mt-0.5">Points required to win the match (default 70).</div>
+          </div>
+          <select id="opt-target-score" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shrink-0">
+            <option value="52">52 pts (Short)</option>
+            <option value="70" selected>70 pts (Standard)</option>
+            <option value="100">100 pts (Long)</option>
+          </select>
+        </div>
+
         <!-- No Pick-Up with Ace -->
         <label class="flex items-start justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
           <div>
             <div class="font-semibold text-white">No Pick-Up with an Ace</div>
             <div class="text-xs text-slate-300 mt-0.5">Winning your 2nd consecutive trick with an Ace keeps your streak & lead alive without sweeping the pile until you win with a non-Ace (except on the 13th trick).</div>
           </div>
-          <input type="checkbox" id="opt-no-ace-pickup" class="mt-1 w-5 h-5 accent-amber-400 rounded cursor-pointer">
+          <input type="checkbox" id="opt-no-ace-pickup" class="mt-1 w-5 h-5 accent-amber-400 rounded cursor-pointer shrink-0">
         </label>
 
         <!-- Play Direction -->
         <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
           <div>
             <div class="font-semibold text-white">Play Direction</div>
-            <div class="text-xs text-slate-300 mt-0.5">Traditional South Asian play is Counter-Clockwise. Mid-round changes apply next round.</div>
+            <div class="text-xs text-slate-300 mt-0.5">Mid-round changes apply on the next round.</div>
           </div>
-          <select id="opt-direction" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white">
+          <select id="opt-direction" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shrink-0">
             <option value="ccw">Counter-Clockwise ↺</option>
             <option value="cw">Clockwise ↻</option>
           </select>
@@ -282,16 +371,21 @@
             <div class="font-semibold text-white">AI & Animation Speed</div>
             <div class="text-xs text-slate-300 mt-0.5">Adjust pacing between AI plays.</div>
           </div>
-          <select id="opt-speed" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white">
+          <select id="opt-speed" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shrink-0">
             <option value="normal">Normal</option>
             <option value="fast">Fast</option>
           </select>
         </div>
       </div>
 
-      <button data-close-modal="modal-settings" class="mt-6 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
-        Done
-      </button>
+      <div class="mt-5 grid grid-cols-2 gap-2.5">
+        <button id="btn-options-new-match" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition">
+          Start New Match
+        </button>
+        <button type="button" data-close-modal="modal-settings" class="py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition">
+          Done
+        </button>
+      </div>
     </div>
   </div>
 
@@ -300,29 +394,29 @@
     <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <h2 class="font-display font-bold text-xl text-amber-200">How to Play Double Hand</h2>
-        <button data-close-modal="modal-rules" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+        <button type="button" data-close-modal="modal-rules" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
       </div>
 
       <div class="space-y-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">1. Teams & Split Deal</div>
-          4 players in 2 partnerships: <strong>You (South) & Partner (North)</strong> vs <strong>East & West</strong>. Everyone gets 5 cards first, the <strong>Trump Caller</strong> picks the Trump suit (<em>Rang</em>), and then the remaining 8 cards are dealt (13 total).
+          <div class="font-bold text-amber-300 mb-1">1. Point Calling (8–13) & Split Deal</div>
+          4 players in 2 partnerships: <strong>You (South) & Partner (North)</strong> vs <strong>East & West</strong>. Everyone gets 5 cards first. Starting next to the Dealer, players call how many tricks (<strong>8 to 13</strong>) their team will win, or <strong>Pass</strong>. The high caller places the <strong>Hidden Trump (<em>Rang</em>)</strong>, and the remaining 8 cards are dealt. Before Trick 1, anyone may override with a <strong>13 Clean Sweep</strong> call and place their own Hidden Trump.
         </div>
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">2. Following Suit & Cutting</div>
-          You <strong>must follow the led suit</strong> if you have it. If you are void in the led suit, you may play a <strong>Trump</strong> card to cut/win or discard any other card. Highest Trump wins; otherwise highest card of the led suit wins.
+          <div class="font-bold text-amber-300 mb-1">2. Hidden Trump & Opening Trump</div>
+          Until revealed, the Hidden Trump suit acts <strong>completely as a regular suit</strong>. You must follow the led suit if you have it. When you are void in the led suit while Trump is still hidden, you may tap <strong>Open Trump</strong> to reveal <em>Rang</em> (if you open Trump, you must play a Trump card on that trick if you hold one), or discard to keep it hidden.
         </div>
         <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30">
-          <div class="font-bold text-amber-300 mb-1">3. The Double Hand (Double Sir) Rule</div>
-          Winning 1 trick does <strong>not</strong> score it yet—it stays in the <strong>Unclaimed Pile</strong>. To sweep the pile for your team, the <strong>exact same individual player</strong> must win <strong>2 tricks in a row</strong>! If your partner wins the next trick instead, the streak resets to 1 for your partner.
+          <div class="font-bold text-amber-300 mb-1">3. The Double Hand Rule</div>
+          Winning 1 trick does <strong>not</strong> score it yet—it stays in the <strong>Unclaimed Pile</strong>. To sweep the pile for your team, the <strong>exact same individual player</strong> must win <strong>2 tricks in a row</strong>! Whoever wins the <strong>13th trick</strong> automatically sweeps any remaining unclaimed tricks.
         </div>
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">4. Winning, 13th Trick & Court</div>
-          Whoever wins the <strong>13th trick</strong> automatically sweeps any remaining unclaimed tricks. The team with <strong>7+ tricks</strong> wins the round. Capturing all <strong>13 tricks</strong> scores a prestigious <strong>Court!</strong>
+          <div class="font-bold text-amber-300 mb-1">4. Scoring & Match Target (70 Points)</div>
+          If the calling team captures at least their called tricks, they score <strong>+call</strong> points (for example, calling 9 scores <strong>+9</strong>); otherwise they lose <strong>-call</strong> points, while the other team stays at <strong>+0</strong>. Calling a <strong>13 Clean Sweep</strong> scores <strong>+26</strong> or <strong>-26</strong>. First team to reach <strong>70 points</strong> wins the match!
         </div>
       </div>
 
-      <button data-close-modal="modal-rules" class="mt-5 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+      <button type="button" data-close-modal="modal-rules" class="mt-5 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
         Got It!
       </button>
     </div>

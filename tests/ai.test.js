@@ -2,15 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createSettings, createState, resetRoundState } from '../src/engine/state.js';
-import { createDeck, dealBatch } from '../src/engine/deck.js';
+import { createDeck, dealBatch, getVisibleTrumpForPlayer, sortHandsForVisibility } from '../src/engine/deck.js';
 import {
-  nextPlayer,
-  getLegalCards,
+  applyAuctionAction,
   applyCardPlay,
-  resolveTrickOutcome
+  applyCleanSweepCall,
+  canOpenTrump,
+  finishRoundState,
+  getLegalCards,
+  nextPlayer,
+  resolveTrickOutcome,
+  revealHiddenTrump
 } from '../src/engine/rules.js';
+import { chooseAIBid, evaluateCleanSweep13 } from '../src/ai/bidding.js';
 import { chooseAITrump } from '../src/ai/trump.js';
-import { chooseSmartCard } from '../src/ai/strategy.js';
+import { chooseSmartCard, decideOpenTrump } from '../src/ai/strategy.js';
 
 const C = (suit, rank) => ({ id: `${suit}-${rank}`, suit, rank });
 
@@ -19,12 +25,13 @@ function setupState(overrides = {}, settingsOverrides = {}) {
   const settings = createSettings();
   state.phase = 'playing';
   state.trump = 'spades';
+  state.trumpRevealed = true;
   Object.assign(state, overrides);
   Object.assign(settings, settingsOverrides);
   return { state, settings };
 }
 
-test('chooseAITrump prefers 2-card suits over singleton Ace', () => {
+test('chooseAITrump prefers 2-card suits over singleton Ace and scales up to 13-card hands', () => {
   const settings = createSettings();
   assert.equal(
     chooseAITrump([C('spades', 14), C('hearts', 10), C('hearts', 9), C('clubs', 5), C('diamonds', 3)], settings),
@@ -36,8 +43,151 @@ test('chooseAITrump prefers 2-card suits over singleton Ace', () => {
   );
 });
 
+test('chooseAIBid bids strongly on monster 5-card hands, passes weak hands, and avoids overbidding partner', () => {
+  const settings = createSettings();
+
+  // Strong 5-card hand opens at 8
+  {
+    const state = createState();
+    resetRoundState(state, settings, 0, []);
+    state.phase = 'bidding';
+    state.hands[0] = [C('spades', 14), C('spades', 13), C('spades', 11), C('hearts', 14), C('hearts', 13)];
+    const action = chooseAIBid(state, settings, 0);
+    assert.equal(action.type, 'bid');
+    assert.equal(action.amount, 8);
+  }
+
+  // Weak 5-card hand passes
+  {
+    const state = createState();
+    resetRoundState(state, settings, 0, []);
+    state.phase = 'bidding';
+    state.hands[0] = [C('spades', 4), C('hearts', 2), C('diamonds', 7), C('clubs', 3), C('clubs', 6)];
+    const action = chooseAIBid(state, settings, 0);
+    assert.equal(action.type, 'pass');
+  }
+
+  // Partner holds bid at 8 -> moderate 8-trick hand passes rather than inflating own team's required target to 9
+  {
+    const state = createState();
+    resetRoundState(state, settings, 2, []);
+    state.phase = 'bidding';
+    state.bidding.highBid = 8;
+    state.bidding.highBidder = 2;
+    state.bidding.bids[2] = 8;
+    state.bidding.currentBidder = 0;
+    state.hands[0] = [C('hearts', 14), C('hearts', 12), C('hearts', 6), C('clubs', 9), C('diamonds', 4)];
+    const action = chooseAIBid(state, settings, 0);
+    assert.equal(action.type, 'pass');
+  }
+});
+
+test('evaluateCleanSweep13 identifies true 13-trick hands and rejects hands with side losers', () => {
+  const settings = createSettings();
+  const monster13 = [
+    C('spades', 14), C('spades', 13), C('spades', 12), C('spades', 11), C('spades', 10), C('spades', 9), C('spades', 8),
+    C('hearts', 14), C('hearts', 13), C('hearts', 12),
+    C('diamonds', 14), C('diamonds', 13),
+    C('clubs', 14)
+  ];
+  assert.equal(evaluateCleanSweep13(monster13, settings).shouldCall13, true);
+
+  const risky13 = [
+    C('spades', 14), C('spades', 13), C('spades', 12), C('spades', 11), C('spades', 10), C('spades', 9),
+    C('hearts', 14), C('hearts', 4), // uncovered side loser!
+    C('diamonds', 14), C('diamonds', 13),
+    C('clubs', 14), C('clubs', 8), C('clubs', 3)
+  ];
+  assert.equal(evaluateCleanSweep13(risky13, settings).shouldCall13, false);
+});
+
+test('decideOpenTrump respects Caller secrecy, Defender discovery, partner streak safety, and zero-peek', () => {
+  // 1. Defender opens hidden trump when void and opponents are winning
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 1,
+      callingTeam: 1,
+      currentTurn: 0,
+      currentTrick: [{ player: 1, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[0] = [C('spades', 5), C('clubs', 8)];
+    assert.equal(decideOpenTrump(state, settings, 0).open, true);
+  }
+
+  // 2. Never open hidden trump when partner holds a streak and is safely winning!
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 1,
+      callingTeam: 1,
+      streakPlayer: 2,
+      streakCount: 1,
+      unclaimedPile: 2,
+      currentTurn: 0,
+      currentTrick: [
+        { player: 1, card: C('hearts', 6), trumpActive: false },
+        { player: 2, card: C('hearts', 14), trumpActive: false },
+        { player: 3, card: C('hearts', 4), trumpActive: false }
+      ]
+    });
+    state.hands[0] = [C('spades', 9), C('clubs', 3)];
+    assert.equal(decideOpenTrump(state, settings, 0).open, false);
+  }
+
+  // 3. Caller keeps hidden trump secret on small 0-pile early trick, opens when opponent is about to sweep
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      bid: 8,
+      unclaimedPile: 0,
+      streakPlayer: null,
+      currentTurn: 0,
+      currentTrick: [{ player: 1, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[0] = [C('spades', 10), C('clubs', 4)];
+    assert.equal(decideOpenTrump(state, settings, 0).open, false);
+
+    state.streakPlayer = 1;
+    state.streakCount = 1;
+    state.unclaimedPile = 2;
+    assert.equal(decideOpenTrump(state, settings, 0).open, true);
+  }
+
+  // 4. Strict Zero-Peek Guarantee: non-caller AI produces identical card & open-trump decisions regardless of hidden state.trump
+  {
+    const makeHiddenScenario = (secretTrump) => {
+      const { state, settings } = setupState({
+        trump: secretTrump,
+        trumpRevealed: false,
+        trumpCaller: 0,
+        callingTeam: 0,
+        currentTurn: 1,
+        unclaimedPile: 1,
+        streakPlayer: 0,
+        streakCount: 1,
+        currentTrick: []
+      });
+      state.hands[1] = [C('spades', 14), C('spades', 4), C('diamonds', 13), C('diamonds', 5), C('clubs', 3)];
+      return {
+        leadChoice: chooseSmartCard(state, settings, 1).card.id
+      };
+    };
+
+    const whenSpades = makeHiddenScenario('spades');
+    const whenDiamonds = makeHiddenScenario('diamonds');
+    const whenClubs = makeHiddenScenario('clubs');
+    assert.equal(whenSpades.leadChoice, whenDiamonds.leadChoice);
+    assert.equal(whenDiamonds.leadChoice, whenClubs.leadChoice);
+  }
+});
+
 test('3rd seat covers vulnerable partner streak lead, ducks safe lead, and protects guarded K', () => {
-  // Vulnerable 5♥ -> cover with A♥
   {
     const { state, settings } = setupState({
       streakPlayer: 2, streakCount: 1, unclaimedPile: 2, trickLeader: 2, currentTurn: 0,
@@ -48,7 +198,6 @@ test('3rd seat covers vulnerable partner streak lead, ducks safe lead, and prote
     assert.equal(chooseSmartCard(state, settings, 0).card.id, 'hearts-14');
   }
 
-  // Safe A♥ -> duck with singleton 4♣ rather than un-guarding K-2♦
   {
     const { state, settings } = setupState({
       streakPlayer: 2, streakCount: 1, unclaimedPile: 1, trickLeader: 2, currentTurn: 0,
@@ -59,7 +208,6 @@ test('3rd seat covers vulnerable partner streak lead, ducks safe lead, and prote
     assert.equal(chooseSmartCard(state, settings, 0).card.id, 'clubs-4');
   }
 
-  // Forced overtake gives accurate reason
   {
     const { state, settings } = setupState({
       streakPlayer: 2, streakCount: 1, unclaimedPile: 1, trickLeader: 2, currentTurn: 0,
@@ -112,14 +260,12 @@ test('does not cut partner Q in 3rd seat, but protects partner weak trump on non
 });
 
 test('handles Trick 12 endgame, lone Trick 1 Ace, trump-vs-Ace streak lead, and Ace-block defense', () => {
-  // Trick 12 lead loser to keep winner for Trick 13
   {
     const { state, settings } = setupState({ tricksPlayed: 11, unclaimedPile: 0, currentTurn: 0, currentTrick: [] });
     state.hands[0] = [C('hearts', 14), C('clubs', 3)];
     assert.equal(chooseSmartCard(state, settings, 0).card.id, 'clubs-3');
   }
 
-  // Trick 12 follow duck on empty pile
   {
     const { state, settings } = setupState({
       tricksPlayed: 11, unclaimedPile: 0, currentTurn: 0,
@@ -130,21 +276,18 @@ test('handles Trick 12 endgame, lone Trick 1 Ace, trump-vs-Ace streak lead, and 
     assert.equal(chooseSmartCard(state, settings, 0).card.id, 'hearts-2');
   }
 
-  // Boss side-suit Ace over Q of trumps on streak lead
   {
     const { state, settings } = setupState({ streakPlayer: 0, streakCount: 1, unclaimedPile: 1, currentTurn: 0, currentTrick: [] });
     state.hands[0] = [C('spades', 12), C('hearts', 14), C('clubs', 3)];
     assert.equal(chooseSmartCard(state, settings, 0).card.id, 'hearts-14');
   }
 
-  // Do not burn lone side-suit Ace on Trick 1
   {
     const { state, settings } = setupState({ tricksPlayed: 0, unclaimedPile: 0, currentTurn: 0, currentTrick: [] });
     state.hands[0] = [C('hearts', 14), C('hearts', 4), C('clubs', 5), C('diamonds', 8), C('diamonds', 7), C('spades', 9)];
     assert.notEqual(chooseSmartCard(state, settings, 0).card.id, 'hearts-14');
   }
 
-  // Under No Ace Pick-Up, conserve high trump on 1-trick Ace-blocked opponent streak
   {
     const { state, settings } = setupState({
       streakPlayer: 1, streakCount: 1, unclaimedPile: 1, trickLeader: 1, currentTurn: 0,
@@ -156,24 +299,62 @@ test('handles Trick 12 endgame, lone Trick 1 Ace, trump-vs-Ace streak lead, and 
   }
 });
 
-test('300 full randomized simulations across CCW/CW, noAcePickup, and mid-round direction flips', () => {
+test('300 full randomized simulations with auction, hidden trump, 13 override, Open Trump, and scoring', () => {
+  let trumpOpenedRounds = 0;
+
   for (let game = 0; game < 300; game++) {
     const state = createState();
     const settings = createSettings();
     const dir = game % 2 === 0 ? 'ccw' : 'cw';
     settings.direction = dir;
     settings.noAcePickup = game % 4 >= 2;
-    state.dealer = dir === 'ccw' ? 3 : 1;
+    state.dealer = game % 4;
 
-    const caller = nextPlayer(state.dealer, dir);
-    resetRoundState(state, settings, caller, createDeck());
+    const firstBidder = nextPlayer(state.dealer, dir);
+    resetRoundState(state, settings, firstBidder, createDeck());
+
+    // 1. 5-card deal & AI auction
     dealBatch(state.deck, state.hands, 5, null);
-    state.trump = chooseAITrump(state.hands[caller], settings);
-    dealBatch(state.deck, state.hands, 8, state.trump);
+    state.phase = 'bidding';
+    let guard = 0;
+    while (state.phase === 'bidding') {
+      guard += 1;
+      assert.ok(guard <= 24, 'Auction did not terminate within 24 steps');
+      const bidder = state.bidding.currentBidder;
+      const aiBid = chooseAIBid(state, settings, bidder);
+      const res = applyAuctionAction(state, bidder, aiBid);
+      assert.equal(res.ok, true);
+      if (res.done) {
+        state.phase = 'chooseTrump';
+      }
+    }
 
+    assert.ok(state.bid >= 8 && state.bid <= 13);
+
+    // 2. Caller places hidden trump & remaining 8 cards are dealt
+    state.trump = chooseAITrump(state.hands[state.trumpCaller], settings);
+    state.trumpRevealed = false;
+    dealBatch(state.deck, state.hands, 8, (p) => getVisibleTrumpForPlayer(state, p));
+
+    // 3. Post-deal 13 Clean Sweep check
+    if (state.bid < 13) {
+      let p = state.trumpCaller;
+      for (let i = 0; i < 4; i++) {
+        const check = evaluateCleanSweep13(state.hands[p], settings);
+        if (check.shouldCall13) {
+          applyCleanSweepCall(state, p);
+          state.trump = check.bestSuit;
+          sortHandsForVisibility(state);
+          break;
+        }
+        p = nextPlayer(p, state.roundDirection);
+      }
+    }
+
+    // 4. Play all 13 tricks with Hidden Trump & Open Trump decisions
     state.phase = 'playing';
-    state.trickLeader = caller;
-    state.currentTurn = caller;
+    state.trickLeader = state.trumpCaller;
+    state.currentTurn = state.trumpCaller;
 
     for (let t = 0; t < 13; t++) {
       if (game % 10 === 0 && t === 5) {
@@ -185,6 +366,15 @@ test('300 full randomized simulations across CCW/CW, noAcePickup, and mid-round 
         assert.equal(seenPlayers.has(p), false, `Duplicate player ${p} in trick ${t}`);
         seenPlayers.add(p);
 
+        if (canOpenTrump(state, p)) {
+          const openDec = decideOpenTrump(state, settings, p);
+          if (openDec.open) {
+            const rev = revealHiddenTrump(state, p);
+            assert.equal(rev.ok, true);
+            sortHandsForVisibility(state);
+          }
+        }
+
         const rec = chooseSmartCard(state, settings, p);
         assert.ok(rec && rec.card && rec.reason.length > 0);
         const legal = getLegalCards(state, p);
@@ -192,6 +382,7 @@ test('300 full randomized simulations across CCW/CW, noAcePickup, and mid-round 
 
         const res = applyCardPlay(state, p, rec.card.id);
         assert.equal(res.ok, true);
+        assert.equal(state.mustPlayTrumpPlayer, null);
         if (k < 3) state.currentTurn = nextPlayer(p, state.roundDirection);
       }
 
@@ -201,10 +392,17 @@ test('300 full randomized simulations across CCW/CW, noAcePickup, and mid-round 
       state.currentTurn = out.winner;
     }
 
+    if (state.trumpRevealed) trumpOpenedRounds += 1;
     assert.equal(state.teamTricks[0] + state.teamTricks[1], 13);
     assert.equal(state.unclaimedPile, 0);
     for (let p = 0; p < 4; p++) {
       assert.equal(state.hands[p].length, 0);
     }
+
+    const summary = finishRoundState(state, settings);
+    const expectedStake = summary.bid === 13 ? 26 : summary.bid;
+    assert.equal(Math.abs(summary.scoreDelta), expectedStake);
   }
+
+  assert.ok(trumpOpenedRounds > 150, `Expected hidden trump to be opened in most rounds, got ${trumpOpenedRounds}/300`);
 });

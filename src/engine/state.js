@@ -1,9 +1,12 @@
+import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js';
+
 export function createSettings() {
   return {
     noAcePickup: false,
     direction: 'ccw', // 'ccw' (0->1->2->3) or 'cw' (0->3->2->1)
     speed: 'normal',  // 'normal' or 'fast'
-    coachMode: true
+    coachMode: true,
+    targetScore: DEFAULT_TARGET_SCORE
   };
 }
 
@@ -20,29 +23,48 @@ export function createEmptyVoids() {
   return [new Set(), new Set(), new Set(), new Set()];
 }
 
+export function createAuctionState(firstBidder = 0) {
+  return {
+    currentBidder: firstBidder,
+    highBid: 0,
+    highBidder: null,
+    passed: new Set(),
+    bids: [null, null, null, null] // null | 'pass' | 8..13
+  };
+}
+
 export function createState() {
   return {
     round: 1,
-    dealer: 3,             // Round 1: West deals so South (You) is Trump Caller in CCW
+    dealer: 3,             // Round 1: West deals so South (You) bids first in CCW
+    firstBidder: 0,
     trumpCaller: 0,
+    callingTeam: 0,
+    bid: MIN_BID,
+    bidding: createAuctionState(0),
     roundDirection: 'ccw', // Locked per round so mid-round direction toggles never break turn order
     trump: null,
+    trumpRevealed: false,
+    trumpRevealedBy: null,
+    mustPlayTrumpPlayer: null,
     deck: [],
     hands: [[], [], [], []],
     playedBySuit: createEmptyPlayedBySuit(),
     voids: createEmptyVoids(),
-    phase: 'idle',         // 'dealing5', 'chooseTrump', 'dealing8', 'playing', 'trickEnd', 'roundEnd'
+    phase: 'idle',         // 'dealing5', 'bidding', 'chooseTrump', 'dealing8', 'slam13', 'chooseTrump13', 'playing', 'trickEnd', 'roundEnd'
     currentTurn: 0,
     trickLeader: 0,
-    currentTrick: [],      // [{ player, card }]
+    currentTrick: [],      // [{ player, card, trumpActive }]
     tricksPlayed: 0,
     unclaimedPile: 0,
     streakPlayer: null,
     streakCount: 0,
     aceBlocked: false,
     teamTricks: [0, 0],    // [0: Us (S+N), 1: Them (E+W)]
+    matchScore: [0, 0],
+    matchWinner: null,     // 0 | 1 | null
     roundsWon: [0, 0],
-    courts: [0, 0],
+    cleanSweeps: [0, 0],
     hintCardId: null,
     busy: false
   };
@@ -50,17 +72,26 @@ export function createState() {
 
 export function resetMatchState(state, settings) {
   state.round = 1;
+  state.matchScore = [0, 0];
+  state.matchWinner = null;
   state.roundsWon = [0, 0];
-  state.courts = [0, 0];
+  state.cleanSweeps = [0, 0];
   state.roundDirection = settings.direction;
-  // Ensure South (0) is Trump Caller in Round 1
+  // Ensure South (0) bids first in Round 1
   state.dealer = settings.direction === 'ccw' ? 3 : 1;
 }
 
-export function resetRoundState(state, settings, trumpCaller, deck) {
+export function resetRoundState(state, settings, firstBidder, deck) {
   state.roundDirection = settings.direction;
-  state.trumpCaller = trumpCaller;
+  state.firstBidder = firstBidder;
+  state.trumpCaller = firstBidder;
+  state.callingTeam = (firstBidder === 0 || firstBidder === 2) ? 0 : 1;
+  state.bid = MIN_BID;
+  state.bidding = createAuctionState(firstBidder);
   state.trump = null;
+  state.trumpRevealed = false;
+  state.trumpRevealedBy = null;
+  state.mustPlayTrumpPlayer = null;
   state.deck = deck;
   state.hands = [[], [], [], []];
   state.playedBySuit = createEmptyPlayedBySuit();

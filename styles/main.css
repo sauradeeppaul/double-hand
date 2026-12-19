@@ -425,3 +425,13 @@ body {
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); border-radius: 4px; }
 ::-webkit-scrollbar-thumb { background: rgba(229, 193, 88, 0.45); border-radius: 4px; }
+
+/* Compact portrait phones (e.g. 375x667): reclaim vertical space so 3-line coach tips,
+   the Open Trump action, and a full 13-card hand all fit without page scrolling. */
+@media (max-width: 767px) and (max-height: 700px) {
+  .table-stage { gap: 4px; }
+  .pile-widget { padding: 3px 10px; }
+  .trick-arena { padding: 6px 10px; row-gap: 2px; }
+  .hand-container { padding-top: 12px; gap: 4px; }
+  #coach-bar { padding-top: 4px; padding-bottom: 4px; }
+}

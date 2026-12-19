@@ -1,22 +1,131 @@
-import { PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js';
+import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js';
 import {
-  getTeam,
-  getLegalCards,
+  canOpenTrump,
   evaluateTrickWinner,
+  getKnownTrump,
+  getLegalCards,
+  getTeam,
   wouldTriggerAceBlock
 } from '../engine/rules.js';
 import {
-  remainingUnseenInSuit,
-  isBossCard,
   getRemainingPlayersAfter,
   hasKnownCutThreat,
-  isSafeAgainstOpponents
+  isBossCard,
+  isSafeAgainstOpponents,
+  remainingUnseenInSuit
 } from './tracker.js';
 import {
   pickBestDiscard,
   pickBestLowLead,
   pickBestStreakLead
 } from './heuristics.js';
+
+export function decideOpenTrump(state, settings, playerIdx) {
+  if (!canOpenTrump(state, playerIdx)) {
+    return { open: false, reason: '' };
+  }
+
+  const fullHand = state.hands[playerIdx];
+  const myTeam = getTeam(playerIdx);
+  const partnerIdx = (playerIdx + 2) % 4;
+  const seat = state.currentTrick.length + 1;
+  const isLastToPlay = seat === 4;
+  const remainingAfter = getRemainingPlayersAfter(state, playerIdx);
+  const remainingOpps = remainingAfter.filter(p => getTeam(p) !== myTeam);
+
+  // Before trump is revealed, current trick has no active trumps
+  const currentWinner = evaluateTrickWinner(state.currentTrick, null, false);
+  const partnerWinning = currentWinner.player === partnerIdx;
+  const partnerHoldsStreak = state.streakPlayer === partnerIdx;
+  const oppHoldsStreak = state.streakPlayer !== null && getTeam(state.streakPlayer) !== myTeam;
+  const oppStreakWinning = oppHoldsStreak
+    && currentWinner.player === state.streakPlayer
+    && !wouldTriggerAceBlock(state, settings, currentWinner.card);
+
+  // Never open trump if partner holds a streak and is safely winning (opening forces us to ruff partner!)
+  if (partnerWinning && partnerHoldsStreak && isSafeAgainstOpponents(state, currentWinner.card, playerIdx, remainingOpps)) {
+    return {
+      open: false,
+      reason: `Keep Trump hidden—opening it could force you to cut your partner's winning streak!`
+    };
+  }
+
+  // ROLE 1: THE TRUMP CALLER (knows state.trump)
+  if (playerIdx === state.trumpCaller) {
+    const myTrumps = fullHand.filter(c => c.suit === state.trump);
+    if (myTrumps.length === 0) {
+      return {
+        open: false,
+        reason: `Keep Trump hidden—you have no ${SUIT_NAME[state.trump]} cards left to cut with anyway.`
+      };
+    }
+
+    if (partnerWinning && (isLastToPlay || isSafeAgainstOpponents(state, currentWinner.card, playerIdx, remainingOpps) || currentWinner.card.rank >= 13)) {
+      return {
+        open: false,
+        reason: `Your partner is winning this trick—stay hidden so opponents still don't know your Trump suit.`
+      };
+    }
+
+    const neededForContract = Math.max(1, state.bid - state.teamTricks[myTeam]);
+    const lateGamePush = state.tricksPlayed >= 7 && neededForContract > 0;
+    const bigPileFight = state.unclaimedPile >= 2;
+    const defendCleanSweep = state.bid === MAX_BID;
+
+    if (oppStreakWinning || bigPileFight || lateGamePush || defendCleanSweep) {
+      return {
+        open: true,
+        reason: oppStreakWinning
+          ? `Open your Hidden Trump (${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]}) now to stop ${PLAYER_SHORT[state.streakPlayer]}'s sweep!`
+          : `Open your Hidden Trump (${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]}) now to cut and fight for the ${state.unclaimedPile + 1}-trick pile!`
+      };
+    }
+
+    return {
+      open: false,
+      reason: `Keep ${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]} hidden for now—the pile is small, so let opponents keep guessing.`
+    };
+  }
+
+  // ROLE 2: DEFENDING TEAM (wants to uncover hidden trump!)
+  if (myTeam !== state.callingTeam) {
+    if (partnerWinning && (isLastToPlay || isSafeAgainstOpponents(state, currentWinner.card, playerIdx, remainingOpps))) {
+      return {
+        open: false,
+        reason: `Your partner already has this trick won—save opening Trump for a trick opponents are winning.`
+      };
+    }
+
+    return {
+      open: true,
+      reason: `You're void in the led suit! Open Hidden Trump now to expose the Caller's Rang and contest this trick.`
+    };
+  }
+
+  // ROLE 3: CALLER'S PARTNER (doesn't know trump; tries not to expose Caller's secret too early unless urgent)
+  if (partnerWinning) {
+    return {
+      open: false,
+      reason: `Your partner (the Caller) is winning—keep their Hidden Trump secret!`
+    };
+  }
+
+  const urgentPile = state.unclaimedPile >= 3 || (oppStreakWinning && state.unclaimedPile >= 1) || state.bid === MAX_BID;
+  const lateContractNeed = state.tricksPlayed >= 8 && state.teamTricks[myTeam] < state.bid;
+  if (urgentPile || lateContractNeed) {
+    return {
+      open: true,
+      reason: oppStreakWinning
+        ? `Open Hidden Trump to help break ${PLAYER_SHORT[state.streakPlayer]}'s sweep!`
+        : `Open Hidden Trump now—too many tricks are at stake to stay hidden.`
+    };
+  }
+
+  return {
+    open: false,
+    reason: `Let your partner keep Hidden Trump secret while the pile is still small.`
+  };
+}
 
 export function chooseSmartCard(state, settings, playerIdx) {
   const legal = getLegalCards(state, playerIdx);
@@ -27,8 +136,12 @@ export function chooseSmartCard(state, settings, playerIdx) {
   const fullHand = state.hands[playerIdx];
   const myTeam = getTeam(playerIdx);
   const partnerIdx = (playerIdx + 2) % 4;
-  const myTrumps = fullHand.filter(c => c.suit === state.trump).sort((a, b) => a.rank - b.rank);
-  const trumpsOut = remainingUnseenInSuit(state, state.trump, playerIdx);
+  // Strictly respect hidden trump visibility: only active trump counts for cutting,
+  // while the Caller also knows their secret suit for leading/preserving.
+  const knownTrump = getKnownTrump(state, playerIdx);
+  const activeTrump = state.trumpRevealed ? state.trump : null;
+  const myTrumps = knownTrump ? fullHand.filter(c => c.suit === knownTrump).sort((a, b) => a.rank - b.rank) : [];
+  const trumpsOut = knownTrump ? remainingUnseenInSuit(state, knownTrump, playerIdx) : 13;
 
   const iHoldStreak = state.streakPlayer === playerIdx;
   const partnerHoldsStreak = state.streakPlayer === partnerIdx;
@@ -38,12 +151,15 @@ export function chooseSmartCard(state, settings, playerIdx) {
   const myTricks = state.teamTricks[myTeam];
   const oppTricks = state.teamTricks[1 - myTeam];
   const pileAfterWin = state.unclaimedPile + 1;
-  const clinchesWin = myTricks + pileAfterWin >= 7;
-  const preventsLoss = oppTricks + pileAfterWin >= 7;
-  const preventsCourt = myTricks === 0 && (oppTricks + pileAfterWin >= 13 || state.tricksPlayed >= 9);
-  const highValuePile = state.unclaimedPile >= 2 || clinchesWin || preventsLoss || preventsCourt;
 
-  // CASE 1: LEADING A TRICK (Note: iHoldStreak can only occur here because the trick winner always leads next)
+  const myNeeded = myTeam === state.callingTeam ? state.bid : Math.max(1, 14 - state.bid);
+  const oppNeeded = myTeam === state.callingTeam ? Math.max(1, 14 - state.bid) : state.bid;
+  const clinchesWin = myTricks + pileAfterWin >= myNeeded;
+  const preventsLoss = oppTricks + pileAfterWin >= oppNeeded;
+  const preventsCleanSweep = (state.bid === MAX_BID) || (myTricks === 0 && (oppTricks + pileAfterWin >= 13 || state.tricksPlayed >= 9));
+  const highValuePile = state.unclaimedPile >= 2 || clinchesWin || preventsLoss || preventsCleanSweep;
+
+  // CASE 1: LEADING A TRICK
   if (state.currentTrick.length === 0) {
     if (iHoldStreak) {
       return pickBestStreakLead(state, settings, legal, playerIdx);
@@ -54,11 +170,11 @@ export function chooseSmartCard(state, settings, playerIdx) {
     // Trick 12 endgame: with empty pile, leading a loser keeps our stronger card for the 13th-trick sweep
     if (isTrick12 && state.unclaimedPile === 0 && legal.length === 2) {
       const ordered = [...legal].sort((a, b) => {
-        const aWin = (isSafeAgainstOpponents(state, a, playerIdx, oppTargets) ? 20 : 0) + (a.suit === state.trump ? 8 : 0) + a.rank;
-        const bWin = (isSafeAgainstOpponents(state, b, playerIdx, oppTargets) ? 20 : 0) + (b.suit === state.trump ? 8 : 0) + b.rank;
+        const aWin = (isSafeAgainstOpponents(state, a, playerIdx, oppTargets) ? 20 : 0) + (activeTrump && a.suit === activeTrump ? 8 : 0) + a.rank;
+        const bWin = (isSafeAgainstOpponents(state, b, playerIdx, oppTargets) ? 20 : 0) + (activeTrump && b.suit === activeTrump ? 8 : 0) + b.rank;
         return aWin - bWin;
       });
-      if (ordered[1].rank >= 11 || ordered[1].suit === state.trump || isBossCard(state, ordered[1], playerIdx)) {
+      if (ordered[1].rank >= 11 || (activeTrump && ordered[1].suit === activeTrump) || isBossCard(state, ordered[1], playerIdx)) {
         return {
           card: ordered[0],
           reason: `Trick 12 endgame: lead ${cardText(ordered[0])} so you keep ${cardText(ordered[1])} to win Trick 13 and sweep both tricks!`
@@ -66,9 +182,27 @@ export function chooseSmartCard(state, settings, playerIdx) {
       }
     }
 
-    // Draw trumps if holding dominant trump length (4+ trumps with a boss trump, or 5+ trumps) while trumps remain out
-    if (myTrumps.length >= 4 && trumpsOut > 0) {
-      const bossTrump = myTrumps.find(c => isBossCard(state, c, playerIdx));
+    // CALLER HIDDEN-TRUMP DRAIN TACTIC:
+    // While trump is hidden, leading our secret trump suit forces everyone to follow suit as a regular suit!
+    if (!state.trumpRevealed && playerIdx === state.trumpCaller && myTrumps.length >= 2 && trumpsOut > 0) {
+      const bossHiddenTrump = [...myTrumps].reverse().find(c => isBossCard(state, c, playerIdx));
+      if (bossHiddenTrump && (myTrumps.length >= 3 || legal.some(c => c.suit !== knownTrump && c.rank === 14))) {
+        return {
+          card: bossHiddenTrump,
+          reason: `Lead ${cardText(bossHiddenTrump)} from your hidden Trump suit—opponents must follow suit as a regular suit, draining their trumps before Rang is revealed!`
+        };
+      }
+      if (myTrumps.length >= 5) {
+        return {
+          card: myTrumps[0],
+          reason: `You hold ${myTrumps.length} hidden trumps—lead ${cardText(myTrumps[0])} to bleed opponents' trumps in disguise.`
+        };
+      }
+    }
+
+    // Draw trumps once revealed (or with overwhelming trump length)
+    if (state.trumpRevealed && myTrumps.length >= 4 && trumpsOut > 0) {
+      const bossTrump = [...myTrumps].reverse().find(c => isBossCard(state, c, playerIdx));
       if (bossTrump) {
         return {
           card: bossTrump,
@@ -83,10 +217,10 @@ export function chooseSmartCard(state, settings, playerIdx) {
       }
     }
 
-    // Lead a safe side-suit Ace only if we have a follow-up plan (not burning a lone stopper on Trick 1)
-    const safeAces = legal.filter(c => c.rank === 14 && c.suit !== state.trump && !hasKnownCutThreat(state, c.suit, playerIdx, oppTargets));
+    // Lead a safe side-suit Ace only if we have a follow-up plan
+    const safeAces = legal.filter(c => c.rank === 14 && c.suit !== knownTrump && !hasKnownCutThreat(state, c.suit, playerIdx, oppTargets));
     const otherStrongWinners = legal.filter(c =>
-      c.suit !== state.trump && isSafeAgainstOpponents(state, c, playerIdx, oppTargets) && c.rank < 14
+      c.suit !== knownTrump && isSafeAgainstOpponents(state, c, playerIdx, oppTargets) && c.rank < 14
     ).length + (myTrumps.some(c => isBossCard(state, c, playerIdx)) ? 1 : 0);
 
     for (const ace of safeAces) {
@@ -104,16 +238,26 @@ export function chooseSmartCard(state, settings, playerIdx) {
       }
     }
 
-    // Otherwise lead a smart low card (favoring partner voids, protecting guarded honors)
+    // Otherwise lead a smart low card (defenders target short suits to void & reveal;revealed play targets partner voids)
     const low = pickBestLowLead(state, legal, playerIdx);
-    if (low.suit !== state.trump && state.voids[partnerIdx].has(low.suit) && trumpsOut > 0 && !state.voids[partnerIdx].has(state.trump)) {
+    if (activeTrump && low.suit !== activeTrump && state.voids[partnerIdx].has(low.suit) && trumpsOut > 0 && !state.voids[partnerIdx].has(activeTrump)) {
       return { card: low, reason: `Lead ${cardText(low)}—your partner is known void in ${SUIT_NAME[low.suit]} and may cut with trump.` };
     }
-    return { card: low, reason: `Lead ${cardText(low)} to probe the table while protecting guarded honors and trumps.` };
+    if (!state.trumpRevealed && myTeam !== state.callingTeam) {
+      const suitCount = fullHand.filter(c => c.suit === low.suit).length;
+      if (suitCount <= 2 && low.rank <= 10) {
+        return {
+          card: low,
+          reason: `Lead ${cardText(low)} from a short suit so you can run out of ${SUIT_NAME[low.suit]} and open Hidden Trump!`
+        };
+      }
+    }
+    return { card: low, reason: `Lead ${cardText(low)} to probe the table while protecting guarded honors.` };
   }
 
-  // CASE 2: FOLLOWING A TRICK (Note: iHoldStreak is never true here since the streak holder always leads)
-  const currentWinner = evaluateTrickWinner(state.currentTrick, state.trump);
+  // CASE 2: FOLLOWING A TRICK
+  // Evaluate trick winner using ONLY activeTrump (hidden trump does NOT cut!)
+  const currentWinner = evaluateTrickWinner(state.currentTrick, activeTrump, Boolean(activeTrump));
   const seat = state.currentTrick.length + 1; // 2, 3, or 4
   const isLastToPlay = seat === 4;
   const partnerWinning = currentWinner.player === partnerIdx;
@@ -121,23 +265,22 @@ export function chooseSmartCard(state, settings, playerIdx) {
   const remainingAfter = getRemainingPlayersAfter(state, playerIdx);
   const remainingOpps = remainingAfter.filter(p => getTeam(p) !== myTeam);
 
-  // Find legal cards that can beat currentWinner
+  // Find legal cards that can beat currentWinner right now (with current trumpRevealed state)
   const winningCards = legal.filter(c => {
-    const sim = [...state.currentTrick, { player: playerIdx, card: c }];
-    return evaluateTrickWinner(sim, state.trump).player === playerIdx;
+    const sim = [...state.currentTrick, { player: playerIdx, card: c, trumpActive: Boolean(activeTrump) }];
+    return evaluateTrickWinner(sim, activeTrump, Boolean(activeTrump)).player === playerIdx;
   }).sort((a, b) => {
-    // Prefer winning with non-trump over trump, then lowest winning rank
-    const aT = a.suit === state.trump ? 1 : 0;
-    const bT = b.suit === state.trump ? 1 : 0;
+    const aT = activeTrump && a.suit === activeTrump ? 1 : 0;
+    const bT = activeTrump && b.suit === activeTrump ? 1 : 0;
     if (aT !== bT) return aT - bT;
     return a.rank - b.rank;
   });
+
   const winningSet = new Set(winningCards.map(c => c.id));
   const losingCards = legal.filter(c => !winningSet.has(c.id));
-  const nonTrumpWinners = winningCards.filter(c => c.suit !== state.trump);
-  const trumpWinners = winningCards.filter(c => c.suit === state.trump);
+  const nonTrumpWinners = winningCards.filter(c => !activeTrump || c.suit !== activeTrump);
+  const trumpWinners = activeTrump ? winningCards.filter(c => c.suit === activeTrump) : [];
 
-  // Helper for smart seat-aware winning card selection
   const pickBestWinner = (preferHighInSeat3 = true, allowHighTrump = true) => {
     if (nonTrumpWinners.length > 0) {
       if (isLastToPlay) return nonTrumpWinners[0];
@@ -159,7 +302,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
     return null;
   };
 
-  // Subcase A: Partner is currently winning AND holds the active streak (always 3rd seat; 4th seat is opponent)
+  // Subcase A: Partner is currently winning AND holds the active streak
   if (partnerWinning && partnerHoldsStreak) {
     const partnerAceBlocked = wouldTriggerAceBlock(state, settings, currentWinner.card);
     if (losingCards.length === 0) {
@@ -179,7 +322,6 @@ export function chooseSmartCard(state, settings, playerIdx) {
       return { card: duck, reason: msg };
     }
 
-    // Partner's card is weak/vulnerable to 4th seat opponent -> protect the team's trick if worthwhile
     const coverNonTrump = nonTrumpWinners.find(c => isSafeAgainstOpponents(state, c, playerIdx, remainingOpps))
       || nonTrumpWinners[nonTrumpWinners.length - 1];
     if (coverNonTrump) {
@@ -209,8 +351,8 @@ export function chooseSmartCard(state, settings, playerIdx) {
     if (winningCards.length > 0) {
       if (oppAceBlocked) {
         const cheapBreak = pickBestWinner(false, highValuePile || isTrick12);
-        if (cheapBreak && (cheapBreak.suit !== state.trump || highValuePile || isTrick12 || cheapBreak.rank <= 10)) {
-          const costNote = (cheapBreak.suit === state.trump && cheapBreak.rank >= 12)
+        if (cheapBreak && (cheapBreak.suit !== activeTrump || highValuePile || isTrick12 || cheapBreak.rank <= 10)) {
+          const costNote = (activeTrump && cheapBreak.suit === activeTrump && cheapBreak.rank >= 12)
             ? 'takes control of the pile'
             : `breaks ${PLAYER_SHORT[state.streakPlayer]}'s streak cheaply`;
           return {
@@ -249,8 +391,8 @@ export function chooseSmartCard(state, settings, playerIdx) {
     }
 
     const partnerSafe = isSafeAgainstOpponents(state, currentWinner.card, playerIdx, remainingOpps);
-    const partnerHighNonTrump = currentWinner.card.suit !== state.trump && currentWinner.card.rank >= 12;
-    const partnerStrongTrump = currentWinner.card.suit === state.trump && (currentWinner.card.rank >= 11 || partnerSafe);
+    const partnerHighNonTrump = (!activeTrump || currentWinner.card.suit !== activeTrump) && currentWinner.card.rank >= 12;
+    const partnerStrongTrump = Boolean(activeTrump) && currentWinner.card.suit === activeTrump && (currentWinner.card.rank >= 11 || partnerSafe);
 
     if (isLastToPlay || partnerSafe || partnerHighNonTrump || partnerStrongTrump) {
       if (losingCards.length === 0) {
@@ -264,7 +406,6 @@ export function chooseSmartCard(state, settings, playerIdx) {
       return { card: duck, reason: `Your partner is winning with ${cardText(currentWinner.card)}—play ${cardText(duck)} to conserve strength.` };
     }
 
-    // 3rd seat covering Partner's weak non-trump (no cutting partner's honor!)
     if (seat === 3 && nonTrumpWinners.length > 0) {
       const cover = nonTrumpWinners.find(c => isSafeAgainstOpponents(state, c, playerIdx, remainingOpps))
         || nonTrumpWinners[nonTrumpWinners.length - 1];
@@ -274,8 +415,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
       };
     }
 
-    // 3rd seat protecting Partner's weak trump on a non-empty pile
-    if (seat === 3 && currentWinner.card.suit === state.trump && currentWinner.card.rank < 11 && trumpWinners.length > 0 && (state.unclaimedPile >= 1 || preventsLoss || preventsCourt)) {
+    if (seat === 3 && activeTrump && currentWinner.card.suit === activeTrump && currentWinner.card.rank < 11 && trumpWinners.length > 0 && (state.unclaimedPile >= 1 || preventsLoss || preventsCleanSweep)) {
       const overTrump = trumpWinners.find(c => isSafeAgainstOpponents(state, c, playerIdx, remainingOpps)) || trumpWinners[trumpWinners.length - 1];
       if (overTrump.rank <= 13 || state.unclaimedPile >= 2 || myTrumps.length >= 2) {
         return {
@@ -300,7 +440,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
   if (isTrick12 && state.unclaimedPile === 0 && losingCards.length > 0 && winningCards.length > 0) {
     const bestLoser = pickBestDiscard(state, losingCards, playerIdx);
     const keptCard = winningCards[0];
-    if (keptCard.suit === state.trump || isBossCard(state, keptCard, playerIdx) || keptCard.rank >= 12) {
+    if ((activeTrump && keptCard.suit === activeTrump) || isBossCard(state, keptCard, playerIdx) || keptCard.rank >= 12) {
       return {
         card: bestLoser,
         reason: `Trick 12 endgame: duck with ${cardText(bestLoser)} so you keep ${cardText(keptCard)} to win Trick 13 and sweep both tricks!`
@@ -308,13 +448,12 @@ export function chooseSmartCard(state, settings, playerIdx) {
     }
   }
 
-  // Subcase E: Opponent holds streak, BUT their partner already overtook them (no sweep happens on this trick)
+  // Subcase E: Opponent holds streak, BUT their partner already overtook them
   const oppPartnerBrokeStreak = oppHoldsStreak && !streakHolderWinning;
 
   // Subcase F: Normal seat-aware winning logic
   if (winningCards.length > 0) {
     if (seat === 2) {
-      // 2nd hand low: avoid cutting with trump or burning high non-boss honors on an empty pile
       if (nonTrumpWinners.length > 0) {
         const candidate = nonTrumpWinners[0];
         const expensiveEmpty = state.unclaimedPile === 0 && candidate.rank >= 12 && !isBossCard(state, candidate, playerIdx) && losingCards.length > 0;
@@ -324,7 +463,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
             : `Play ${cardText(candidate)} to take control of the trick cheaply.`;
           return { card: candidate, reason };
         }
-      } else if (trumpWinners.length > 0 && (highValuePile || myTrumps.length >= 4 || (state.unclaimedPile >= 1 && trumpWinners[0].rank <= 9))) {
+      } else if (trumpWinners.length > 0 && (highValuePile || myTrumps.length >= 4 || (state.unclaimedPile >= 1 && trumpWinners[0].rank <= 9) || state.mustPlayTrumpPlayer === playerIdx)) {
         const cutCard = trumpWinners[0];
         const reason = oppPartnerBrokeStreak
           ? `${PLAYER_SHORT[currentWinner.player]} already broke ${PLAYER_SHORT[state.streakPlayer]}'s streak—cut with ${cardText(cutCard)} for the ${state.unclaimedPile + 1}-trick pile.`
@@ -332,13 +471,12 @@ export function chooseSmartCard(state, settings, playerIdx) {
         return { card: cutCard, reason };
       }
     } else {
-      // 3rd seat high (non-trumps) / 4th seat win as cheaply as possible
-      const allowHighTrump = state.unclaimedPile >= 1 || myTrumps.length >= 3 || preventsLoss || preventsCourt || isTrick12;
+      const allowHighTrump = state.unclaimedPile >= 1 || myTrumps.length >= 3 || preventsLoss || preventsCleanSweep || isTrick12 || state.mustPlayTrumpPlayer === playerIdx;
       const pick = pickBestWinner(true, allowHighTrump);
       if (pick) {
         const reason = oppPartnerBrokeStreak
           ? `${PLAYER_SHORT[currentWinner.player]} already broke ${PLAYER_SHORT[state.streakPlayer]}'s streak—no sweep here, so play ${cardText(pick)} to take control.`
-          : (seat === 3 && pick.suit !== state.trump && pick.rank >= 12
+          : (seat === 3 && (!activeTrump || pick.suit !== activeTrump) && pick.rank >= 12
               ? `Third hand high: play ${cardText(pick)} so the last opponent can't win cheaply.`
               : `Play ${cardText(pick)} to win this trick and build a streak.`);
         return { card: pick, reason };
@@ -350,7 +488,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
   const discardPool = losingCards.length > 0 ? losingCards : legal;
   const discard = pickBestDiscard(state, discardPool, playerIdx);
   const discardNote = winningCards.length > 0
-    ? `Conserve your stronger cards and trumps—play ${cardText(discard)}.`
+    ? `Conserve your stronger cards—play ${cardText(discard)}.`
     : `You can't beat ${cardText(currentWinner.card)}—discard ${cardText(discard)} while keeping honors guarded.`;
   return { card: discard, reason: discardNote };
 }

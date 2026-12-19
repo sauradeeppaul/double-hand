@@ -1,11 +1,13 @@
 import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js';
+import { getVisibleTrumpForPlayer } from '../engine/deck.js';
 import { getLegalCards } from '../engine/rules.js';
 
-export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = '') {
+export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = '', trumpHidden = false) {
   const isTrump = Boolean(trumpSuit && card.suit === trumpSuit);
   const colorClass = SUIT_COLOR[card.suit];
   const rank = RANK_LABEL[card.rank];
   const sym = SUIT_SYMBOL[card.suit];
+  const badgeLabel = trumpHidden ? '🔒★' : '★';
   return `
     <div class="playing-card ${isTrump ? 'trump-card' : ''} ${extraClasses}" ${extraAttrs}>
       <div class="flex items-start justify-between leading-none ${colorClass}">
@@ -13,7 +15,7 @@ export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = 
           <span class="font-extrabold text-xs sm:text-base tracking-tighter">${rank}</span>
           <span class="text-[11px] sm:text-sm -mt-0.5">${sym}</span>
         </div>
-        ${isTrump ? '<span class="text-[8px] sm:text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm">★</span>' : ''}
+        ${isTrump ? `<span class="text-[8px] sm:text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm leading-tight">${badgeLabel}</span>` : ''}
       </div>
       <div class="text-center text-xl sm:text-3xl leading-none ${colorClass} opacity-90">${sym}</div>
       <div class="flex items-end justify-end leading-none ${colorClass} rotate-180">
@@ -31,6 +33,8 @@ export function renderPlayerHand(state, doc = document) {
   const hand = state.hands[0];
   const isMyTurn = state.phase === 'playing' && state.currentTurn === 0 && !state.busy;
   const legalIds = isMyTurn ? new Set(getLegalCards(state, 0).map(c => c.id)) : new Set();
+  const visibleTrump = getVisibleTrumpForPlayer(state, 0);
+  const trumpHiddenForCaller = Boolean(visibleTrump && !state.trumpRevealed);
 
   const renderCard = (card, idx) => {
     let cls = '';
@@ -40,7 +44,13 @@ export function renderPlayerHand(state, doc = document) {
       dataAttr = `data-card-id="${card.id}"`;
     }
     if (state.hintCardId === card.id) cls += ' hinted';
-    return createCardHTML(card, state.trump, cls, `${dataAttr} style="z-index:${idx + 1}"`);
+    return createCardHTML(
+      card,
+      visibleTrump,
+      cls,
+      `${dataAttr} style="z-index:${idx + 1}"`,
+      trumpHiddenForCaller
+    );
   };
 
   if (hand.length <= 7) {

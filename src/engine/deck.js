@@ -26,13 +26,30 @@ export function sortHand(hand, trumpSuit) {
   });
 }
 
-export function dealBatch(deck, hands, cardsPerPlayer, trumpSuit = null) {
+export function getVisibleTrumpForPlayer(state, playerIdx) {
+  if (!state.trump) return null;
+  if (state.trumpRevealed || state.trumpCaller === playerIdx) {
+    return state.trump;
+  }
+  return null;
+}
+
+export function sortHandsForVisibility(state) {
+  for (let p = 0; p < 4; p++) {
+    sortHand(state.hands[p], getVisibleTrumpForPlayer(state, p));
+  }
+}
+
+export function dealBatch(deck, hands, cardsPerPlayer, trumpSuitOrResolver = null) {
   for (let i = 0; i < cardsPerPlayer; i++) {
     for (let p = 0; p < 4; p++) {
       hands[p].push(deck.pop());
     }
   }
   for (let p = 0; p < 4; p++) {
+    const trumpSuit = typeof trumpSuitOrResolver === 'function'
+      ? trumpSuitOrResolver(p)
+      : trumpSuitOrResolver;
     sortHand(hands[p], trumpSuit);
   }
 }

@@ -1,4 +1,5 @@
-import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL } from '../engine/constants.js';
+import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES } from '../engine/constants.js';
+import { getKnownTrump } from '../engine/rules.js';
 import { renderAll } from './renderer.js';
 import { renderPlayerHand } from './cards.js';
 
@@ -27,8 +28,8 @@ export function createUI(scheduler, doc = document) {
     scheduler.clearNamed('banner');
     content.textContent = text;
     content.className = isGold
-      ? 'px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-emerald-950 font-display font-extrabold text-lg sm:text-2xl shadow-2xl border-2 border-white text-center whitespace-nowrap'
-      : 'px-6 py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 text-white font-display font-extrabold text-lg sm:text-2xl shadow-2xl border-2 border-amber-300 text-center whitespace-nowrap';
+      ? 'px-5 py-3.5 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-emerald-950 font-display font-extrabold text-base sm:text-2xl shadow-2xl border-2 border-white text-center whitespace-nowrap'
+      : 'px-5 py-3.5 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 text-white font-display font-extrabold text-base sm:text-2xl shadow-2xl border-2 border-amber-300 text-center whitespace-nowrap';
     overlay.classList.remove('hidden', 'banner-pop');
     void overlay.offsetWidth; // trigger reflow
     overlay.classList.add('banner-pop');
@@ -42,8 +43,18 @@ export function createUI(scheduler, doc = document) {
   function syncCoachModeUI(enabled) {
     const btn = doc.getElementById('btn-coach');
     const bar = doc.getElementById('coach-bar');
-    btn.innerHTML = `<span>🎓</span><span class="hidden lg:inline">Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
+    const optCheckbox = doc.getElementById('opt-coach-mode');
+
+    btn.innerHTML = `<span>🎓</span><span>Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
+    btn.className = enabled
+      ? 'px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-sky-500/25 text-sky-100 border border-sky-400/50 hover:bg-sky-500/35 transition flex items-center gap-1 whitespace-nowrap'
+      : 'px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white/10 text-slate-300 border border-white/15 hover:bg-white/20 transition flex items-center gap-1 whitespace-nowrap';
+    btn.setAttribute('aria-pressed', String(Boolean(enabled)));
+
     bar.classList.toggle('hidden', !enabled);
+    if (optCheckbox) {
+      optCheckbox.checked = Boolean(enabled);
+    }
   }
 
   function openModal(id) {
@@ -54,15 +65,75 @@ export function createUI(scheduler, doc = document) {
     doc.getElementById(id).classList.add('hidden');
   }
 
-  function renderRoundSummary({ us, them, winnerTeam, isCourt, dealerNote }, round) {
-    doc.getElementById('round-end-badge').textContent = isCourt ? '🏆 COURT SCORED! 🏆' : `Round ${round} Complete`;
-    doc.getElementById('round-end-title').textContent = winnerTeam === 0 ? 'Your Team Wins!' : 'Opponents Win!';
-    doc.getElementById('round-end-subtitle').textContent = isCourt
-      ? (winnerTeam === 0 ? 'Incredible! You swept all 13 tricks for a Court!' : 'Opponents swept all 13 tricks for a Court.')
-      : (winnerTeam === 0 ? 'Great teamwork capturing the majority of tricks.' : 'Shake it off—ready for the next deal!');
+  function formatDelta(delta) {
+    return delta > 0 ? `+${delta} pts` : delta < 0 ? `${delta} pts` : '+0 pts';
+  }
+
+  function renderRoundSummary(summary, round) {
+    const {
+      us,
+      them,
+      callerTeam = 0,
+      callerPlayer = 0,
+      bid = 8,
+      isCleanSweepBid = false,
+      bidMade = true,
+      scoreDelta = 8,
+      matchScore = [0, 0],
+      targetScore = 70,
+      matchWinner = null,
+      winnerTeam = 0,
+      trumpSuit = null,
+      trumpWasRevealed = true,
+      dealerNote = ''
+    } = summary;
+
+    const badgeEl = doc.getElementById('round-end-badge');
+    const titleEl = doc.getElementById('round-end-title');
+    const subEl = doc.getElementById('round-end-subtitle');
+
+    if (matchWinner !== null) {
+      badgeEl.textContent = `🏆 MATCH TARGET (${targetScore} PTS) REACHED! 🏆`;
+      titleEl.textContent = matchWinner === 0 ? 'Your Team Wins the Match!' : 'Opponents Win the Match!';
+    } else if (isCleanSweepBid && bidMade) {
+      badgeEl.textContent = '🔥 13 CLEAN SWEEP (+26 PTS)! 🔥';
+      titleEl.textContent = winnerTeam === 0 ? 'Your Team Wins!' : 'Opponents Win!';
+    } else {
+      badgeEl.textContent = `Round ${round} Complete`;
+      titleEl.textContent = winnerTeam === 0 ? 'Your Team Wins the Round!' : 'Opponents Win the Round!';
+    }
+
+    const callerName = PLAYER_SHORT[callerPlayer];
+    const callerTricks = callerTeam === 0 ? us : them;
+    const callLabel = isCleanSweepBid ? '13 Clean Sweep' : `${bid} tricks`;
+    const deltaStr = scoreDelta > 0 ? `+${scoreDelta}` : `${scoreDelta}`;
+    subEl.textContent = bidMade
+      ? `${callerName} called ${callLabel} and captured ${callerTricks} — ${TEAM_NAMES[callerTeam]} score ${deltaStr} points!`
+      : `${callerName} called ${callLabel} and captured ${callerTricks} — ${TEAM_NAMES[callerTeam]} take ${deltaStr} points (other team +0).`;
+
     doc.getElementById('summary-us-tricks').textContent = us;
     doc.getElementById('summary-them-tricks').textContent = them;
-    doc.getElementById('summary-dealer-note').textContent = dealerNote;
+
+    const usDeltaEl = doc.getElementById('summary-us-delta');
+    const themDeltaEl = doc.getElementById('summary-them-delta');
+    const usDelta = callerTeam === 0 ? scoreDelta : 0;
+    const themDelta = callerTeam === 1 ? scoreDelta : 0;
+    if (usDeltaEl) {
+      usDeltaEl.textContent = `${formatDelta(usDelta)} • Total: ${matchScore[0]}/${targetScore}`;
+    }
+    if (themDeltaEl) {
+      themDeltaEl.textContent = `${formatDelta(themDelta)} • Total: ${matchScore[1]}/${targetScore}`;
+    }
+
+    const trumpNote = trumpSuit
+      ? `Trump (Rang): ${SUIT_SYMBOL[trumpSuit]} ${SUIT_NAME[trumpSuit]} (${trumpWasRevealed ? 'Opened' : 'Stayed Hidden'}). `
+      : '';
+    doc.getElementById('summary-dealer-note').textContent = `${trumpNote}${dealerNote}`;
+
+    const nextBtn = doc.getElementById('btn-next-round');
+    if (nextBtn) {
+      nextBtn.textContent = matchWinner !== null ? 'Start New Match →' : 'Deal Next Round →';
+    }
   }
 
   function updateTurnCoachTip(state, settings) {
@@ -81,9 +152,22 @@ export function createUI(scheduler, doc = document) {
     } else {
       const ledSuit = state.currentTrick[0].card.suit;
       const hasSuit = state.hands[0].some(c => c.suit === ledSuit);
-      setCoach(hasSuit
-        ? `Follow ${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]} (highlighted cards).`
-        : `You're void in ${SUIT_NAME[ledSuit]}! You can cut with a Trump (${SUIT_SYMBOL[state.trump]}) or discard.`);
+      if (hasSuit) {
+        setCoach(`Follow ${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]} (highlighted cards).`);
+      } else if (state.trumpRevealed && state.trump) {
+        setCoach(`You're void in ${SUIT_NAME[ledSuit]}! Cut with Trump (${SUIT_SYMBOL[state.trump]}) or discard.`);
+      } else {
+        const mySecretTrump = getKnownTrump(state, 0);
+        if (mySecretTrump) {
+          setCoach(
+            `You're void in ${SUIT_NAME[ledSuit]}! Tap "Open Trump" to reveal your ${SUIT_NAME[mySecretTrump]} ${SUIT_SYMBOL[mySecretTrump]} and cut, or discard to keep it hidden.`
+          );
+        } else {
+          setCoach(
+            `You're void in ${SUIT_NAME[ledSuit]}! Tap "Open Trump" to reveal Rang and play a trump if you hold one, or discard to keep it hidden.`
+          );
+        }
+      }
     }
   }
 

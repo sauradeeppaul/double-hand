@@ -1,4 +1,10 @@
-import { PLAYER_NAMES } from './constants.js';
+import {
+  CLEAN_SWEEP_POINTS,
+  DEFAULT_TARGET_SCORE,
+  MAX_BID,
+  MIN_BID,
+  PLAYER_NAMES
+} from './constants.js';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
@@ -8,21 +14,170 @@ export function nextPlayer(playerIdx, direction = 'ccw') {
   return direction === 'ccw' ? (playerIdx + 1) % 4 : (playerIdx + 3) % 4;
 }
 
+export function getKnownTrump(state, playerIdx) {
+  if (!state.trump) return null;
+  if (state.trumpRevealed || state.trumpCaller === playerIdx) {
+    return state.trump;
+  }
+  return null;
+}
+
+// ============================================================================
+// AUCTION (POINT CALLING: 8..13) & POST-DEAL 13 CLEAN SWEEP OVERRIDE
+// ============================================================================
+export function getMinNextBid(state) {
+  return state.bidding.highBid === 0 ? MIN_BID : state.bidding.highBid + 1;
+}
+
+export function findNextActiveBidder(state, fromPlayer) {
+  let p = nextPlayer(fromPlayer, state.roundDirection);
+  for (let i = 0; i < 3; i++) {
+    if (!state.bidding.passed.has(p)) return p;
+    p = nextPlayer(p, state.roundDirection);
+  }
+  return null;
+}
+
+export function applyAuctionAction(state, playerIdx, action) {
+  const auction = state.bidding;
+  if (playerIdx !== auction.currentBidder || auction.passed.has(playerIdx)) {
+    return { ok: false, reason: 'not_your_turn' };
+  }
+
+  if (action.type === 'bid') {
+    const amount = Number(action.amount);
+    const minBid = getMinNextBid(state);
+    if (!Number.isInteger(amount) || amount < minBid || amount > MAX_BID) {
+      return { ok: false, reason: 'invalid_bid', minBid };
+    }
+
+    auction.highBid = amount;
+    auction.highBidder = playerIdx;
+    auction.bids[playerIdx] = amount;
+
+    if (amount === MAX_BID || auction.passed.size === 3) {
+      state.bid = amount;
+      state.trumpCaller = playerIdx;
+      state.callingTeam = getTeam(playerIdx);
+      return { ok: true, done: true, winner: playerIdx, bid: amount, forced: false };
+    }
+
+    auction.currentBidder = findNextActiveBidder(state, playerIdx);
+    return { ok: true, done: false, nextBidder: auction.currentBidder };
+  }
+
+  if (action.type === 'pass') {
+    auction.passed.add(playerIdx);
+    auction.bids[playerIdx] = 'pass';
+
+    if (auction.highBidder !== null && auction.passed.size === 3) {
+      state.bid = auction.highBid;
+      state.trumpCaller = auction.highBidder;
+      state.callingTeam = getTeam(state.trumpCaller);
+      return { ok: true, done: true, winner: state.trumpCaller, bid: state.bid, forced: false };
+    }
+
+    if (auction.highBidder === null && auction.passed.size === 4) {
+      // Everyone passed: first bidder (person next to Dealer) takes minimum call of 8
+      const forcedCaller = state.firstBidder;
+      auction.highBid = MIN_BID;
+      auction.highBidder = forcedCaller;
+      auction.bids[forcedCaller] = MIN_BID;
+      state.bid = MIN_BID;
+      state.trumpCaller = forcedCaller;
+      state.callingTeam = getTeam(forcedCaller);
+      return { ok: true, done: true, winner: forcedCaller, bid: MIN_BID, forced: true };
+    }
+
+    auction.currentBidder = findNextActiveBidder(state, playerIdx);
+    return { ok: true, done: false, nextBidder: auction.currentBidder };
+  }
+
+  return { ok: false, reason: 'unknown_action' };
+}
+
+export function applyCleanSweepCall(state, playerIdx) {
+  state.bid = MAX_BID;
+  state.bidding.highBid = MAX_BID;
+  state.bidding.highBidder = playerIdx;
+  state.bidding.bids[playerIdx] = MAX_BID;
+  state.trumpCaller = playerIdx;
+  state.callingTeam = getTeam(playerIdx);
+  state.trump = null;
+  state.trumpRevealed = false;
+  state.trumpRevealedBy = null;
+  state.mustPlayTrumpPlayer = null;
+  return { ok: true, caller: playerIdx, bid: MAX_BID };
+}
+
+// ============================================================================
+// HIDDEN TRUMP & TRICK RULES
+// ============================================================================
+export function canOpenTrump(state, playerIdx) {
+  if (state.phase !== 'playing') return false;
+  if (state.trumpRevealed || !state.trump) return false;
+  if (state.currentTrick.length === 0) return false;
+  if (state.currentTurn !== playerIdx) return false;
+  const ledSuit = state.currentTrick[0].card.suit;
+  const hasLedSuit = state.hands[playerIdx].some(c => c.suit === ledSuit);
+  return !hasLedSuit;
+}
+
+export function revealHiddenTrump(state, playerIdx) {
+  if (!canOpenTrump(state, playerIdx)) {
+    return { ok: false, reason: 'cannot_open_trump' };
+  }
+  const ledSuit = state.currentTrick[0].card.suit;
+  state.voids[playerIdx].add(ledSuit);
+  state.trumpRevealed = true;
+  state.trumpRevealedBy = playerIdx;
+  state.mustPlayTrumpPlayer = playerIdx;
+  state.hintCardId = null;
+
+  const hasTrumpToPlay = state.hands[playerIdx].some(c => c.suit === state.trump);
+  return {
+    ok: true,
+    trump: state.trump,
+    revealedBy: playerIdx,
+    hasTrumpToPlay
+  };
+}
+
 export function getLegalCards(state, playerIdx) {
   const hand = state.hands[playerIdx];
   if (state.currentTrick.length === 0) return hand;
+
   const ledSuit = state.currentTrick[0].card.suit;
   const matching = hand.filter(c => c.suit === ledSuit);
-  return matching.length > 0 ? matching : hand;
+  if (matching.length > 0) return matching;
+
+  // Player who just opened the hidden trump on this trick must play a trump if able
+  if (state.mustPlayTrumpPlayer === playerIdx && state.trumpRevealed && state.trump) {
+    const trumps = hand.filter(c => c.suit === state.trump);
+    if (trumps.length > 0) return trumps;
+  }
+
+  return hand;
 }
 
-export function evaluateTrickWinner(trick, trumpSuit) {
+export function evaluateTrickWinner(trick, trumpSuit, defaultTrumpActive = true) {
   const ledSuit = trick[0].card.suit;
+  const anyTrumpActive = trick.some(entry => entry.trumpActive ?? defaultTrumpActive);
+
+  const isEffectiveTrump = (entry) => {
+    if (!trumpSuit || entry.card.suit !== trumpSuit) return false;
+    const active = entry.trumpActive ?? defaultTrumpActive;
+    if (active) return true;
+    // If the led suit itself turns out to be trump when revealed mid-trick,
+    // all cards of that led suit follow standard rank order.
+    return anyTrumpActive && ledSuit === trumpSuit;
+  };
+
   let winner = trick[0];
   for (let i = 1; i < trick.length; i++) {
     const curr = trick[i];
-    const currIsTrump = curr.card.suit === trumpSuit;
-    const winIsTrump = winner.card.suit === trumpSuit;
+    const currIsTrump = isEffectiveTrump(curr);
+    const winIsTrump = isEffectiveTrump(winner);
 
     if (currIsTrump && !winIsTrump) {
       winner = curr;
@@ -32,7 +187,7 @@ export function evaluateTrickWinner(trick, trumpSuit) {
       if (curr.card.rank > winner.card.rank) winner = curr;
     }
   }
-  return winner; // { player, card }
+  return winner; // { player, card, trumpActive? }
 }
 
 export function wouldTriggerAceBlock(state, settings, card) {
@@ -46,21 +201,44 @@ export function applyCardPlay(state, playerIdx, cardId) {
 
   const legal = getLegalCards(state, playerIdx);
   if (!legal.some(c => c.id === cardId)) {
+    const ledSuit = state.currentTrick[0]?.card.suit;
+    const hasLedSuit = ledSuit && hand.some(c => c.suit === ledSuit);
+    if (!hasLedSuit && state.mustPlayTrumpPlayer === playerIdx && state.trumpRevealed) {
+      return {
+        ok: false,
+        reason: 'must_play_trump',
+        trumpSuit: state.trump
+      };
+    }
     return {
       ok: false,
       reason: 'must_follow_suit',
-      ledSuit: state.currentTrick[0].card.suit
+      ledSuit
     };
   }
 
   const ledSuit = state.currentTrick.length > 0 ? state.currentTrick[0].card.suit : null;
+  const openedTrumpThisTurn = state.mustPlayTrumpPlayer === playerIdx;
   state.hintCardId = null;
+  if (openedTrumpThisTurn) {
+    state.mustPlayTrumpPlayer = null;
+  }
+
   const [card] = hand.splice(cardIdx, 1);
   state.playedBySuit[card.suit].add(card.rank);
   if (ledSuit && card.suit !== ledSuit) {
     state.voids[playerIdx].add(ledSuit);
   }
-  state.currentTrick.push({ player: playerIdx, card });
+  if (openedTrumpThisTurn && state.trump && card.suit !== state.trump) {
+    // Player opened trump and couldn't play one -> publicly known void in trump
+    state.voids[playerIdx].add(state.trump);
+  }
+
+  state.currentTrick.push({
+    player: playerIdx,
+    card,
+    trumpActive: Boolean(state.trumpRevealed)
+  });
 
   return {
     ok: true,
@@ -71,7 +249,7 @@ export function applyCardPlay(state, playerIdx, cardId) {
 }
 
 export function resolveTrickOutcome(state, settings) {
-  const winningPlay = evaluateTrickWinner(state.currentTrick, state.trump);
+  const winningPlay = evaluateTrickWinner(state.currentTrick, state.trump, state.trumpRevealed);
   const winner = winningPlay.player;
   const winCard = winningPlay.card;
   const winTeam = getTeam(winner);
@@ -129,30 +307,61 @@ export function resolveTrickOutcome(state, settings) {
   };
 }
 
-export function finishRoundState(state) {
+export function finishRoundState(state, settings = {}) {
   state.phase = 'roundEnd';
   state.busy = false;
   state.currentTrick = [];
 
   const us = state.teamTricks[0];
   const them = state.teamTricks[1];
-  const winnerTeam = us >= 7 ? 0 : 1;
-  const isCourt = us === 13 || them === 13;
+  const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
+  const callerTricks = state.teamTricks[callerTeam];
+  const bid = state.bid || MIN_BID;
+  const isCleanSweepBid = bid === MAX_BID;
+  const bidMade = callerTricks >= bid;
 
+  const stake = isCleanSweepBid ? CLEAN_SWEEP_POINTS : bid;
+  const scoreDelta = bidMade ? stake : -stake;
+  state.matchScore[callerTeam] += scoreDelta;
+
+  const winnerTeam = bidMade ? callerTeam : 1 - callerTeam;
+  const isCleanSweep = us === 13 || them === 13;
   state.roundsWon[winnerTeam] += 1;
-  if (isCourt) state.courts[winnerTeam] += 1;
-
-  // Official Dealer Rotation:
-  // Losing team deals next. If Dealer's team wins, deal rotates to old Trump Caller.
-  // If Trump Caller's team wins, same Dealer deals again.
-  const dealerTeam = getTeam(state.dealer);
-  let dealerNote = '';
-  if (winnerTeam === dealerTeam) {
-    state.dealer = state.trumpCaller;
-    dealerNote = `Dealer's team won! Deal passes to ${PLAYER_NAMES[state.dealer]}.`;
-  } else {
-    dealerNote = `Trump Caller's team won! ${PLAYER_NAMES[state.dealer]} deals again.`;
+  if (isCleanSweep) {
+    state.cleanSweeps[us === 13 ? 0 : 1] += 1;
   }
 
-  return { us, them, winnerTeam, isCourt, dealerNote };
+  const targetScore = settings.targetScore || DEFAULT_TARGET_SCORE;
+  if (state.matchScore[0] >= targetScore) {
+    state.matchWinner = 0;
+  } else if (state.matchScore[1] >= targetScore) {
+    state.matchWinner = 1;
+  } else {
+    state.matchWinner = null;
+  }
+
+  // Rotate dealer by 1 seat in the round's play direction so everyone bids first fairly
+  state.dealer = nextPlayer(state.dealer, state.roundDirection);
+  const dealerNote = state.matchWinner !== null
+    ? `Target of ${targetScore} points reached!`
+    : `Next deal passes to ${PLAYER_NAMES[state.dealer]}.`;
+
+  return {
+    us,
+    them,
+    callerTeam,
+    callerPlayer: state.trumpCaller,
+    bid,
+    isCleanSweepBid,
+    bidMade,
+    scoreDelta,
+    matchScore: [...state.matchScore],
+    targetScore,
+    matchWinner: state.matchWinner,
+    winnerTeam,
+    isCleanSweep,
+    trumpSuit: state.trump,
+    trumpWasRevealed: state.trumpRevealed,
+    dealerNote
+  };
 }

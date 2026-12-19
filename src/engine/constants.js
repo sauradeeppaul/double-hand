@@ -23,6 +23,7 @@ export const SUIT_COLOR = {
 
 export const PLAYER_NAMES = ['You (South)', 'East', 'Partner (North)', 'West'];
 export const PLAYER_SHORT = ['You', 'East', 'Partner', 'West'];
+export const TEAM_NAMES = ['Your Team', 'Opponents'];
 
 export const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
@@ -41,6 +42,12 @@ export const RANK_LABEL = {
   3: '3',
   2: '2'
 };
+
+export const MIN_BID = 8;
+export const MAX_BID = 13;
+export const CLEAN_SWEEP_POINTS = 26;
+export const DEFAULT_TARGET_SCORE = 70;
+export const TARGET_SCORE_OPTIONS = [52, 70, 100];
 
 export function cardText(card) {
   return `${RANK_LABEL[card.rank]}${SUIT_SYMBOL[card.suit]}`;
