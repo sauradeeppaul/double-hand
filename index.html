@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Double Hand (Double Sir) — Learn & Play</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-center: #16653e;
+      --felt-mid: #0e472b;
+      --felt-edge: #062114;
+      --gold: #e5c158;
+      --gold-soft: rgba(229, 193, 88, 0.25);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 52%, var(--felt-edge) 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Subtle felt texture overlay */
+    .felt-surface {
+      background-image:
+        radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0),
+        radial-gradient(circle at 50% 45%, rgba(22,101,62,0.5) 0%, rgba(6,33,20,0.9) 100%);
+      background-size: 16px 16px, 100% 100%;
+    }
+
+    /* Playing Card Styling */
+    .playing-card {
+      position: relative;
+      width: 68px;
+      height: 98px;
+      border-radius: 10px;
+      background: linear-gradient(160deg, #ffffff 0%, #f8fafc 75%, #eef2f6 100%);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border: 1.5px solid #cbd5e1;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, opacity 0.18s ease, filter 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px 6px;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .playing-card {
+        width: 80px;
+        height: 116px;
+        padding: 6px 7px;
+      }
+    }
+
+    .playing-card.trump-card {
+      border: 2px solid #eab308;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 10px rgba(234, 179, 8, 0.35);
+    }
+
+    .playing-card.playable {
+      cursor: pointer;
+    }
+
+    .playing-card.playable:hover {
+      transform: translateY(-16px) scale(1.04);
+      box-shadow: 0 16px 24px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(229, 193, 88, 0.8);
+      z-index: 40 !important;
+    }
+
+    .playing-card.unplayable {
+      opacity: 0.52;
+      filter: grayscale(35%) brightness(0.85);
+      cursor: not-allowed;
+    }
+
+    .playing-card.hinted {
+      transform: translateY(-18px) scale(1.06);
+      border: 2.5px solid #38bdf8 !important;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 14px 24px rgba(0, 0, 0, 0.6) !important;
+      z-index: 45 !important;
+      animation: hintPulse 1.3s infinite ease-in-out;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.7), 0 14px 24px rgba(0, 0, 0, 0.55); }
+      50% { box-shadow: 0 0 28px rgba(56, 189, 248, 1), 0 16px 26px rgba(0, 0, 0, 0.65); }
+    }
+
+    /* Played table card animation */
+    @keyframes cardDrop {
+      0% { opacity: 0; transform: scale(1.18) translateY(-14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .card-drop {
+      animation: cardDrop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    /* Sweep celebration animation */
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
+      15% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+      25% { transform: translate(-50%, -50%) scale(1); }
+      85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -58%) scale(0.95); }
+    }
+
+    .banner-pop {
+      animation: bannerPop 1.85s ease forwards;
+    }
+
+    /* Card overlap in player hand */
+    .hand-container .playing-card:not(:first-child) {
+      margin-left: -26px;
+    }
+
+    @media (min-width: 640px) {
+      .hand-container .playing-card:not(:first-child) {
+        margin-left: -22px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .hand-container .playing-card:not(:first-child) {
+        margin-left: -14px;
+      }
+    }
+
+    /* Mini stacked card backs for unclaimed pile */
+    .mini-card-back {
+      width: 24px;
+      height: 34px;
+      border-radius: 4px;
+      background: repeating-linear-gradient(
+        45deg,
+        #7f1d1d,
+        #7f1d1d 3px,
+        #991b1b 3px,
+        #991b1b 6px
+      );
+      border: 1.5px solid #fef3c7;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+    }
+
+    /* Custom scrollbar for modals */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(229,193,88,0.45); border-radius: 4px; }
+  </style>
+</head>
+<body class="felt-surface flex flex-col min-h-screen">
+
+  <!-- TOP HUD BAR -->
+  <header class="w-full bg-black/45 backdrop-blur-md border-b border-amber-400/20 px-3 py-2 sm:px-5 sm:py-2.5 z-30">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand & Round -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-emerald-950 flex items-center justify-center font-display font-extrabold text-lg shadow-md">
+          DH
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-base sm:text-lg leading-tight text-amber-200 tracking-wide">Double Hand</h1>
+          <div class="text-[11px] text-emerald-200/80 flex items-center gap-1.5">
+            <span id="hud-round">Round 1</span>
+            <span>•</span>
+            <span id="hud-direction">CCW ↺</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trump Badge & Scoreboard -->
+      <div class="flex items-center gap-2 sm:gap-4 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center pt-1 sm:pt-0 border-t sm:border-t-0 border-white/10">
+        <!-- Trump Suit Indicator -->
+        <div id="hud-trump-box" class="flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-950/80 border border-amber-400/40 shadow-inner">
+          <span class="text-[10px] uppercase tracking-wider text-amber-300/80 font-semibold">Trump</span>
+          <span id="hud-trump-value" class="font-bold text-sm sm:text-base text-white flex items-center gap-1">—</span>
+        </div>
+
+        <!-- Scoreboard -->
+        <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm bg-black/35 px-3 py-1 rounded-xl border border-white/10">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="text-emerald-200 font-medium">You:</span>
+            <span id="score-us-tricks" class="font-extrabold text-white text-sm sm:text-base">0</span>
+            <span class="text-[10px] text-emerald-300/75" id="score-us-meta">(R:0 C:0)</span>
+          </div>
+          <span class="text-white/25">|</span>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            <span class="text-rose-200 font-medium">Opp:</span>
+            <span id="score-them-tricks" class="font-extrabold text-white text-sm sm:text-base">0</span>
+            <span class="text-[10px] text-rose-300/75" id="score-them-meta">(R:0 C:0)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-1.5 order-2 sm:order-3">
+        <button id="btn-coach" onclick="toggleCoachMode()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition flex items-center gap-1" title="Toggle Coach Mode">
+          <span>🎓</span><span class="hidden md:inline">Coach: ON</span>
+        </button>
+        <button id="btn-hint" onclick="requestHint()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/40 hover:bg-amber-400/30 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1" title="Get Strategic Hint">
+          <span>💡</span><span class="hidden sm:inline">Hint</span>
+        </button>
+        <button onclick="openModal('modal-rules')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition">
+          Rules
+        </button>
+        <button onclick="openModal('modal-settings')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border border-white/15 transition" title="Settings & House Rules">
+          ⚙️
+        </button>
+        <button onclick="startNewMatch()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
+          New
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LIVE COACH TIP BAR -->
+  <div id="coach-bar" class="w-full bg-sky-950/75 border-b border-sky-400/25 px-3 py-1.5 text-center transition-all">
+    <div class="max-w-4xl mx-auto flex items-center justify-center gap-2 text-xs sm:text-sm text-sky-100">
+      <span class="text-sky-300 font-bold shrink-0">🎓 Coach:</span>
+      <span id="coach-text" class="truncate sm:whitespace-normal">Welcome to Double Hand! You are the Trump Caller for Round 1.</span>
+    </div>
+  </div>
+
+  <!-- MAIN GAME TABLE -->
+  <main class="flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-2 sm:px-4 py-2 sm:py-3 relative">
+
+    <!-- NORTH PLAYER (Partner) -->
+    <div class="flex flex-col items-center justify-center">
+      <div id="badge-2" class="flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-emerald-400/30 text-xs sm:text-sm transition-all">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="font-semibold text-emerald-100">Partner (North)</span>
+        <span id="cards-count-2" class="text-[11px] bg-white/10 px-1.5 py-0.5 rounded text-emerald-200">0</span>
+        <span id="role-2" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+        <span id="streak-2" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse">🔥 1/2</span>
+      </div>
+    </div>
+
+    <!-- MIDDLE ROW: WEST | CENTER TABLE | EAST -->
+    <div class="flex-1 grid grid-cols-12 items-center gap-1 sm:gap-3 my-1 sm:my-2 min-h-[250px] sm:min-h-[300px]">
+
+      <!-- WEST PLAYER -->
+      <div class="col-span-2 flex flex-col items-center justify-center">
+        <div id="badge-3" class="flex flex-col items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-2xl bg-black/40 border border-rose-400/30 text-xs transition-all text-center">
+          <div class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            <span class="font-semibold text-rose-100">West</span>
+          </div>
+          <span id="cards-count-3" class="text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-rose-200">0 cards</span>
+          <span id="role-3" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+          <span id="streak-3" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse">🔥 1/2</span>
+        </div>
+      </div>
+
+      <!-- CENTER ARENA: 4 Card Drop Zones + Unclaimed Pile -->
+      <div class="col-span-8 flex flex-col items-center justify-center relative h-full">
+        <div class="relative w-full max-w-[440px] h-[240px] sm:h-[290px] rounded-[36px] border-2 border-amber-400/20 bg-emerald-950/30 shadow-inner flex items-center justify-center">
+
+          <!-- North Card Slot -->
+          <div id="slot-2" class="absolute top-2 sm:top-3 left-1/2 -translate-x-1/2 w-[68px] sm:w-[80px] h-[98px] sm:h-[116px] rounded-xl border border-dashed border-white/15 flex items-center justify-center"></div>
+
+          <!-- South Card Slot -->
+          <div id="slot-0" class="absolute bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 w-[68px] sm:w-[80px] h-[98px] sm:h-[116px] rounded-xl border border-dashed border-white/15 flex items-center justify-center"></div>
+
+          <!-- West Card Slot -->
+          <div id="slot-3" class="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-[68px] sm:w-[80px] h-[98px] sm:h-[116px] rounded-xl border border-dashed border-white/15 flex items-center justify-center"></div>
+
+          <!-- East Card Slot -->
+          <div id="slot-1" class="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-[68px] sm:w-[80px] h-[98px] sm:h-[116px] rounded-xl border border-dashed border-white/15 flex items-center justify-center"></div>
+
+          <!-- CENTRAL UNCLAIMED PILE WIDGET -->
+          <div id="pile-widget" class="z-10 flex flex-col items-center justify-center px-3 py-2 rounded-2xl bg-black/55 backdrop-blur-sm border border-amber-400/35 shadow-xl text-center max-w-[165px]">
+            <div class="text-[10px] uppercase tracking-wider text-amber-300/90 font-bold mb-1">Unclaimed Pile</div>
+            <div id="pile-stack-visual" class="flex items-center justify-center h-9 mb-1">
+              <span class="text-xs text-white/40 italic">Empty</span>
+            </div>
+            <div class="text-xs font-extrabold text-white">
+              <span id="pile-count">0</span> <span class="font-normal text-emerald-200/80">tricks at stake</span>
+            </div>
+            <div id="pile-streak-info" class="text-[10px] text-amber-200 font-medium mt-0.5 leading-tight">
+              No active streak
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- EAST PLAYER -->
+      <div class="col-span-2 flex flex-col items-center justify-center">
+        <div id="badge-1" class="flex flex-col items-center gap-1 px-2 py-1.5 sm:px-3 sm:py-2 rounded-2xl bg-black/40 border border-rose-400/30 text-xs transition-all text-center">
+          <div class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            <span class="font-semibold text-rose-100">East</span>
+          </div>
+          <span id="cards-count-1" class="text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-rose-200">0 cards</span>
+          <span id="role-1" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+          <span id="streak-1" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse">🔥 1/2</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TRUMP SELECTION OVERLAY (Shown when South is Trump Caller after 5-card deal) -->
+    <div id="trump-selector" class="hidden w-full max-w-lg mx-auto mb-2 px-4 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/70 shadow-2xl text-center z-20">
+      <div class="text-amber-300 font-display font-bold text-base sm:text-lg mb-1">Choose the Trump Suit (Rang)</div>
+      <p class="text-xs text-emerald-100/80 mb-3">Inspect your first 5 cards below and pick your strongest suit.</p>
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="selectTrump('spades')" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <span class="text-2xl leading-none">♠</span>
+          <span class="text-[11px] mt-1">Spades</span>
+        </button>
+        <button onclick="selectTrump('hearts')" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <span class="text-2xl leading-none">♥</span>
+          <span class="text-[11px] mt-1">Hearts</span>
+        </button>
+        <button onclick="selectTrump('diamonds')" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <span class="text-2xl leading-none">♦</span>
+          <span class="text-[11px] mt-1">Diamonds</span>
+        </button>
+        <button onclick="selectTrump('clubs')" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
+          <span class="text-2xl leading-none">♣</span>
+          <span class="text-[11px] mt-1">Clubs</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SOUTH PLAYER (You) & HAND -->
+    <div class="flex flex-col items-center w-full pb-2">
+      <div id="badge-0" class="flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 border border-emerald-400/40 text-xs sm:text-sm mb-2 transition-all">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="font-bold text-white">You (South)</span>
+        <span id="cards-count-0" class="text-[11px] bg-white/10 px-1.5 py-0.5 rounded text-emerald-200">0</span>
+        <span id="role-0" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200"></span>
+        <span id="streak-0" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 animate-pulse">🔥 1/2</span>
+        <span id="turn-indicator" class="hidden text-[11px] font-bold text-amber-300 ml-1">• Your Turn!</span>
+      </div>
+
+      <!-- Player Hand Container -->
+      <div id="player-hand" class="hand-container flex items-end justify-center w-full overflow-x-auto pt-5 pb-2 px-4 min-h-[126px] sm:min-h-[144px]">
+        <!-- Cards rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- CELEBRATION BANNER OVERLAY -->
+    <div id="banner-overlay" class="hidden fixed top-1/2 left-1/2 z-50 pointer-events-none">
+      <div id="banner-content" class="px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-emerald-950 font-display font-extrabold text-xl sm:text-2xl shadow-2xl border-2 border-white text-center whitespace-nowrap">
+        DOUBLE HAND!
+      </div>
+    </div>
+
+  </main>
+
+  <!-- TOAST MESSAGE -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-400/50 text-amber-100 text-xs sm:text-sm shadow-2xl max-w-xs"></div>
+
+  <!-- MODAL: ROUND SUMMARY -->
+  <div id="modal-round-end" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-emerald-950 border-2 border-amber-400/50 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
+      <div id="round-end-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 mb-2">
+        Round Complete
+      </div>
+      <h2 id="round-end-title" class="font-display font-extrabold text-2xl sm:text-3xl text-white mb-2">Your Team Wins!</h2>
+      <p id="round-end-subtitle" class="text-sm text-emerald-200/85 mb-5"></p>
+
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="p-3 rounded-2xl bg-black/35 border border-emerald-400/30">
+          <div class="text-xs text-emerald-300 font-semibold">Your Team (S & N)</div>
+          <div id="summary-us-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
+          <div class="text-[11px] text-emerald-200/70">tricks captured</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-black/35 border border-rose-400/30">
+          <div class="text-xs text-rose-300 font-semibold">Opponents (E & W)</div>
+          <div id="summary-them-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
+          <div class="text-[11px] text-rose-200/70">tricks captured</div>
+        </div>
+      </div>
+
+      <div id="summary-dealer-note" class="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-xl p-2.5 mb-5"></div>
+
+      <button onclick="startNextRound()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-emerald-950 font-extrabold text-sm sm:text-base shadow-lg transition">
+        Deal Next Round →
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS & HOUSE RULES -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-bold text-xl text-amber-200">Settings & House Rules</h2>
+        <button onclick="closeModal('modal-settings')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-4 text-sm">
+        <!-- No Pick-Up with Ace -->
+        <label class="flex items-start justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">No Pick-Up with an Ace</div>
+            <div class="text-xs text-slate-300 mt-0.5">Winning your 2nd consecutive trick with an Ace keeps your streak & lead alive without sweeping the pile until you win with a non-Ace (except on the 13th trick).</div>
+          </div>
+          <input type="checkbox" id="opt-no-ace-pickup" onchange="updateSettings()" class="mt-1 w-5 h-5 accent-amber-400 rounded cursor-pointer">
+        </label>
+
+        <!-- Play Direction -->
+        <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div>
+            <div class="font-semibold text-white">Play Direction</div>
+            <div class="text-xs text-slate-300 mt-0.5">Traditional South Asian play is Counter-Clockwise.</div>
+          </div>
+          <select id="opt-direction" onchange="updateSettings()" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white">
+            <option value="ccw">Counter-Clockwise ↺</option>
+            <option value="cw">Clockwise ↻</option>
+          </select>
+        </div>
+
+        <!-- AI Speed -->
+        <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div>
+            <div class="font-semibold text-white">AI & Animation Speed</div>
+            <div class="text-xs text-slate-300 mt-0.5">Adjust pacing between AI plays.</div>
+          </div>
+          <select id="opt-speed" onchange="updateSettings()" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white">
+            <option value="normal">Normal</option>
+            <option value="fast">Fast</option>
+          </select>
+        </div>
+      </div>
+
+      <button onclick="closeModal('modal-settings')" class="mt-6 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK RULES -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-bold text-xl text-amber-200">How to Play Double Hand</h2>
+        <button onclick="closeModal('modal-rules')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-amber-300 mb-1">1. Teams & Split Deal</div>
+          4 players in 2 partnerships: <strong>You (South) & Partner (North)</strong> vs <strong>East & West</strong>. Everyone gets 5 cards first, the <strong>Trump Caller</strong> picks the Trump suit (<em>Rang</em>), and then the remaining 8 cards are dealt (13 total).
+        </div>
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-amber-300 mb-1">2. Following Suit & Cutting</div>
+          You <strong>must follow the led suit</strong> if you have it. If you are void in the led suit, you may play a <strong>Trump</strong> card to cut/win or discard any other card. Highest Trump wins; otherwise highest card of the led suit wins.
+        </div>
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30">
+          <div class="font-bold text-amber-300 mb-1">3. The Double Hand (Double Sir) Rule</div>
+          Winning 1 trick does <strong>not</strong> score it yet—it stays in the <strong>Unclaimed Pile</strong>. To sweep the pile for your team, the <strong>exact same individual player</strong> must win <strong>2 tricks in a row</strong>! If your partner wins the next trick instead, the streak resets to 1 for your partner.
+        </div>
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-amber-300 mb-1">4. Winning, 13th Trick & Court</div>
+          Whoever wins the <strong>13th trick</strong> automatically sweeps any remaining unclaimed tricks. The team with <strong>7+ tricks</strong> wins the round. Capturing all <strong>13 tricks</strong> scores a prestigious <strong>Court!</strong>
+        </div>
+      </div>
+
+      <button onclick="closeModal('modal-rules')" class="mt-5 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+        Got It!
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & GAME STATE
+    // =========================================================================
+    const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
+    const SUIT_SYMBOL = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
+    const SUIT_NAME = { spades: 'Spades', hearts: 'Hearts', diamonds: 'Diamonds', clubs: 'Clubs' };
+    const SUIT_COLOR = { spades: 'text-slate-900', hearts: 'text-rose-600', diamonds: 'text-rose-600', clubs: 'text-slate-900' };
+    const PLAYER_NAMES = ['You (South)', 'East', 'Partner (North)', 'West'];
+    const PLAYER_SHORT = ['You', 'East', 'Partner', 'West'];
+    const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+    const RANK_LABEL = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J', 10: '10', 9: '9', 8: '8', 7: '7', 6: '6', 5: '5', 4: '4', 3: '3', 2: '2' };
+
+    const settings = {
+      noAcePickup: false,
+      direction: 'ccw', // 'ccw' (0->1->2->3) or 'cw' (0->3->2->1)
+      speed: 'normal',  // 'normal' or 'fast'
+      coachMode: true
+    };
+
+    let state = {
+      round: 1,
+      dealer: 3,         // Round 1: West deals so South (You) is Trump Caller in CCW
+      trumpCaller: 0,
+      trump: null,
+      deck: [],
+      hands: [[], [], [], []],
+      phase: 'idle',     // 'dealing5', 'chooseTrump', 'dealing8', 'playing', 'trickEnd', 'roundEnd'
+      currentTurn: 0,
+      trickLeader: 0,
+      currentTrick: [],  // [{ player, card }]
+      tricksPlayed: 0,
+      unclaimedPile: 0,
+      streakPlayer: null,
+      streakCount: 0,
+      teamTricks: [0, 0], // [0: Us (S+N), 1: Them (E+W)]
+      roundsWon: [0, 0],
+      courts: [0, 0],
+      hintCardId: null,
+      busy: false
+    };
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function getTeam(playerIdx) {
+      return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
+    }
+
+    function nextPlayer(playerIdx) {
+      return settings.direction === 'ccw' ? (playerIdx + 1) % 4 : (playerIdx + 3) % 4;
+    }
+
+    function delay(ms) {
+      const mult = settings.speed === 'fast' ? 0.45 : 1;
+      return new Promise(resolve => setTimeout(resolve, Math.round(ms * mult)));
+    }
+
+    function createDeck() {
+      const deck = [];
+      for (const suit of SUITS) {
+        for (const rank of RANKS) {
+          deck.push({ id: `${suit}-${rank}`, suit, rank });
+        }
+      }
+      // Fisher-Yates shuffle
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function sortHand(hand, trumpSuit) {
+      const order = trumpSuit
+        ? [trumpSuit, ...SUITS.filter(s => s !== trumpSuit)]
+        : ['spades', 'hearts', 'clubs', 'diamonds'];
+      return hand.sort((a, b) => {
+        const suitDiff = order.indexOf(a.suit) - order.indexOf(b.suit);
+        if (suitDiff !== 0) return suitDiff;
+        return b.rank - a.rank;
+      });
+    }
+
+    function cardText(card) {
+      return `${RANK_LABEL[card.rank]}${SUIT_SYMBOL[card.suit]}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function setCoach(msg) {
+      document.getElementById('coach-text').textContent = msg;
+    }
+
+    function showBanner(text, isGold = true) {
+      const overlay = document.getElementById('banner-overlay');
+      const content = document.getElementById('banner-content');
+      content.textContent = text;
+      content.className = isGold
+        ? 'px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-emerald-950 font-display font-extrabold text-lg sm:text-2xl shadow-2xl border-2 border-white text-center whitespace-nowrap'
+        : 'px-6 py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 text-white font-display font-extrabold text-lg sm:text-2xl shadow-2xl border-2 border-amber-300 text-center whitespace-nowrap';
+      overlay.classList.remove('hidden', 'banner-pop');
+      void overlay.offsetWidth; // trigger reflow
+      overlay.classList.add('banner-pop');
+      setTimeout(() => overlay.classList.add('hidden'), 1850);
+    }
+
+    // =========================================================================
+    // GAME FLOW: MATCH & ROUND START
+    // =========================================================================
+    function startNewMatch() {
+      closeModal('modal-round-end');
+      state.round = 1;
+      state.roundsWon = [0, 0];
+      state.courts = [0, 0];
+      // Ensure South (0) is Trump Caller in Round 1
+      state.dealer = settings.direction === 'ccw' ? 3 : 1;
+      startRound();
+    }
+
+    function startNextRound() {
+      closeModal('modal-round-end');
+      state.round += 1;
+      startRound();
+    }
+
+    async function startRound() {
+      state.busy = true;
+      state.trumpCaller = nextPlayer(state.dealer);
+      state.trump = null;
+      state.deck = createDeck();
+      state.hands = [[], [], [], []];
+      state.currentTrick = [];
+      state.tricksPlayed = 0;
+      state.unclaimedPile = 0;
+      state.streakPlayer = null;
+      state.streakCount = 0;
+      state.teamTricks = [0, 0];
+      state.hintCardId = null;
+      state.phase = 'dealing5';
+
+      document.getElementById('trump-selector').classList.add('hidden');
+      renderAll();
+
+      setCoach(`Round ${state.round}: ${PLAYER_NAMES[state.dealer]} deals 5 cards each. ${PLAYER_NAMES[state.trumpCaller]} will call Trump.`);
+      await delay(500);
+
+      // Step 1: Deal 5 cards to each player
+      for (let i = 0; i < 5; i++) {
+        for (let p = 0; p < 4; p++) {
+          state.hands[p].push(state.deck.pop());
+        }
+      }
+      for (let p = 0; p < 4; p++) sortHand(state.hands[p], null);
+
+      state.phase = 'chooseTrump';
+      renderAll();
+
+      if (state.trumpCaller === 0) {
+        state.busy = false;
+        document.getElementById('trump-selector').classList.remove('hidden');
+        setCoach('Look at your first 5 cards and choose the Trump suit (Rang). Usually pick a suit with high cards or 2+ cards.');
+      } else {
+        setCoach(`${PLAYER_NAMES[state.trumpCaller]} is evaluating their 5 cards to call Trump...`);
+        await delay(900);
+        const aiSuit = chooseAITrump(state.hands[state.trumpCaller]);
+        await selectTrump(aiSuit);
+      }
+    }
+
+    function chooseAITrump(hand5) {
+      let bestSuit = 'spades';
+      let bestScore = -1;
+      for (const suit of SUITS) {
+        const cards = hand5.filter(c => c.suit === suit);
+        let score = cards.length * 10;
+        for (const c of cards) {
+          if (c.rank === 14) score += 14;
+          else if (c.rank === 13) score += 10;
+          else if (c.rank === 12) score += 7;
+          else if (c.rank === 11) score += 4;
+          else score += c.rank * 0.2;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestSuit = suit;
+        }
+      }
+      return bestSuit;
+    }
+
+    async function selectTrump(suit) {
+      state.busy = true;
+      state.trump = suit;
+      document.getElementById('trump-selector').classList.add('hidden');
+      showToast(`${PLAYER_SHORT[state.trumpCaller]} called ${SUIT_NAME[suit]} ${SUIT_SYMBOL[suit]} as Trump!`);
+      setCoach(`Trump is ${SUIT_NAME[suit]} ${SUIT_SYMBOL[suit]}! Dealing the remaining 8 cards in two batches of 4...`);
+      renderAll();
+
+      await delay(550);
+      // Batch 1 of 4
+      for (let i = 0; i < 4; i++) {
+        for (let p = 0; p < 4; p++) state.hands[p].push(state.deck.pop());
+      }
+      for (let p = 0; p < 4; p++) sortHand(state.hands[p], state.trump);
+      renderAll();
+
+      await delay(450);
+      // Batch 2 of 4
+      for (let i = 0; i < 4; i++) {
+        for (let p = 0; p < 4; p++) state.hands[p].push(state.deck.pop());
+      }
+      for (let p = 0; p < 4; p++) sortHand(state.hands[p], state.trump);
+
+      state.phase = 'playing';
+      state.trickLeader = state.trumpCaller;
+      state.currentTurn = state.trumpCaller;
+      state.busy = false;
+      renderAll();
+
+      if (state.currentTurn === 0) {
+        setCoach(`Your turn to lead Trick 1! Remember: you need 2 wins in a row to sweep the pile.`);
+      } else {
+        setCoach(`${PLAYER_NAMES[state.currentTurn]} leads Trick 1.`);
+        runAITurn();
+      }
+    }
+
+    // =========================================================================
+    // TRICK RULES & EVALUATION
+    // =========================================================================
+    function getLegalCards(playerIdx) {
+      const hand = state.hands[playerIdx];
+      if (state.currentTrick.length === 0) return hand;
+      const ledSuit = state.currentTrick[0].card.suit;
+      const matching = hand.filter(c => c.suit === ledSuit);
+      return matching.length > 0 ? matching : hand;
+    }
+
+    function evaluateTrickWinner(trick) {
+      const ledSuit = trick[0].card.suit;
+      let winner = trick[0];
+      for (let i = 1; i < trick.length; i++) {
+        const curr = trick[i];
+        const currIsTrump = curr.card.suit === state.trump;
+        const winIsTrump = winner.card.suit === state.trump;
+
+        if (currIsTrump && !winIsTrump) {
+          winner = curr;
+        } else if (currIsTrump && winIsTrump) {
+          if (curr.card.rank > winner.card.rank) winner = curr;
+        } else if (!currIsTrump && !winIsTrump && curr.card.suit === ledSuit) {
+          if (curr.card.rank > winner.card.rank) winner = curr;
+        }
+      }
+      return winner; // { player, card }
+    }
+
+    async function playCard(playerIdx, cardId) {
+      if (state.phase !== 'playing' || state.currentTurn !== playerIdx) return;
+      const hand = state.hands[playerIdx];
+      const cardIdx = hand.findIndex(c => c.id === cardId);
+      if (cardIdx === -1) return;
+
+      const legal = getLegalCards(playerIdx);
+      if (!legal.some(c => c.id === cardId)) {
+        if (playerIdx === 0) {
+          const ledSuit = state.currentTrick[0].card.suit;
+          showToast(`You must follow suit (${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]})!`);
+        }
+        return;
+      }
+
+      state.hintCardId = null;
+      const [card] = hand.splice(cardIdx, 1);
+      state.currentTrick.push({ player: playerIdx, card });
+      renderAll();
+
+      if (state.currentTrick.length < 4) {
+        state.currentTurn = nextPlayer(playerIdx);
+        renderAll();
+        if (state.currentTurn === 0) {
+          updateTurnCoachTip();
+        } else {
+          runAITurn();
+        }
+      } else {
+        await resolveTrick();
+      }
+    }
+
+    async function resolveTrick() {
+      state.phase = 'trickEnd';
+      state.busy = true;
+      await delay(850);
+
+      const winningPlay = evaluateTrickWinner(state.currentTrick);
+      const winner = winningPlay.player;
+      const winCard = winningPlay.card;
+      const winTeam = getTeam(winner);
+      state.tricksPlayed += 1;
+      state.unclaimedPile += 1;
+
+      const is13th = state.tricksPlayed === 13;
+      const isDoubleHand = (state.streakPlayer === winner);
+
+      if (is13th) {
+        const swept = state.unclaimedPile;
+        state.teamTricks[winTeam] += swept;
+        state.unclaimedPile = 0;
+        state.streakPlayer = null;
+        state.streakCount = 0;
+        showBanner(`13TH TRICK! ${PLAYER_SHORT[winner]} sweeps ${swept}!`, winTeam === 0);
+        setCoach(`${PLAYER_NAMES[winner]} won the final 13th trick and swept the remaining ${swept} trick${swept > 1 ? 's' : ''}!`);
+        await delay(1400);
+        finishRound();
+        return;
+      }
+
+      if (isDoubleHand) {
+        // Check House Rule: No Pick-Up with an Ace
+        if (settings.noAcePickup && winCard.rank === 14) {
+          state.streakPlayer = winner;
+          state.streakCount = 1;
+          showToast(`Ace Block! ${PLAYER_SHORT[winner]} won with an Ace—pile stays!`);
+          setCoach(`House Rule (No Ace Pick-Up): ${PLAYER_NAMES[winner]} won with ${cardText(winCard)}, so the ${state.unclaimedPile}-trick pile stays! They keep the lead and streak.`);
+        } else {
+          const swept = state.unclaimedPile;
+          state.teamTricks[winTeam] += swept;
+          state.unclaimedPile = 0;
+          state.streakPlayer = null;
+          state.streakCount = 0;
+          showBanner(`DOUBLE HAND! ${PLAYER_SHORT[winner]} swept ${swept} trick${swept > 1 ? 's' : ''}!`, winTeam === 0);
+          setCoach(`DOUBLE HAND! ${PLAYER_NAMES[winner]} won 2 tricks in a row and swept ${swept} trick${swept > 1 ? 's' : ''} for ${winTeam === 0 ? 'Your Team' : 'Opponents'}!`);
+          await delay(1200);
+        }
+      } else {
+        const prevStreak = state.streakPlayer;
+        state.streakPlayer = winner;
+        state.streakCount = 1;
+        if (prevStreak !== null && getTeam(prevStreak) === winTeam) {
+          setCoach(`${PLAYER_NAMES[winner]} won with ${cardText(winCard)}. Since it wasn't ${PLAYER_SHORT[prevStreak]}, the streak transfers to ${PLAYER_SHORT[winner]} (${state.unclaimedPile} in pile).`);
+        } else if (prevStreak !== null) {
+          setCoach(`${PLAYER_NAMES[winner]} broke ${PLAYER_SHORT[prevStreak]}'s streak! ${PLAYER_SHORT[winner]} now has a 1-trick streak with ${state.unclaimedPile} in the pile.`);
+        } else {
+          setCoach(`${PLAYER_NAMES[winner]} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile—1 more win to sweep!`);
+        }
+      }
+
+      // Clear table & start next trick
+      state.currentTrick = [];
+      state.trickLeader = winner;
+      state.currentTurn = winner;
+      state.phase = 'playing';
+      state.busy = false;
+      renderAll();
+
+      if (state.currentTurn === 0) {
+        updateTurnCoachTip();
+      } else {
+        runAITurn();
+      }
+    }
+
+    function finishRound() {
+      state.phase = 'roundEnd';
+      state.currentTrick = [];
+      renderAll();
+
+      const us = state.teamTricks[0];
+      const them = state.teamTricks[1];
+      const winnerTeam = us >= 7 ? 0 : 1;
+      const isCourt = (us === 13 || them === 13);
+
+      state.roundsWon[winnerTeam] += 1;
+      if (isCourt) state.courts[winnerTeam] += 1;
+
+      // Official Dealer Rotation:
+      // Losing team deals next. If Dealer's team wins, deal rotates to old Trump Caller.
+      // If Trump Caller's team wins, same Dealer deals again.
+      const dealerTeam = getTeam(state.dealer);
+      let dealerNote = '';
+      if (winnerTeam === dealerTeam) {
+        state.dealer = nextPlayer(state.dealer);
+        dealerNote = `Dealer's team won! Deal passes to ${PLAYER_NAMES[state.dealer]}.`;
+      } else {
+        dealerNote = `Trump Caller's team won! ${PLAYER_NAMES[state.dealer]} deals again.`;
+      }
+
+      document.getElementById('round-end-badge').textContent = isCourt ? '🏆 COURT SCORED! 🏆' : `Round ${state.round} Complete`;
+      document.getElementById('round-end-title').textContent = winnerTeam === 0 ? 'Your Team Wins!' : 'Opponents Win!';
+      document.getElementById('round-end-subtitle').textContent = isCourt
+        ? (winnerTeam === 0 ? 'Incredible! You swept all 13 tricks for a Court!' : 'Opponents swept all 13 tricks for a Court.')
+        : (winnerTeam === 0 ? 'Great teamwork capturing the majority of tricks.' : 'Shake it off—ready for the next deal!');
+      document.getElementById('summary-us-tricks').textContent = us;
+      document.getElementById('summary-them-tricks').textContent = them;
+      document.getElementById('summary-dealer-note').textContent = dealerNote;
+
+      renderAll();
+      openModal('modal-round-end');
+    }
+
+    // =========================================================================
+    // SMART AI & HINT ENGINE
+    // =========================================================================
+    async function runAITurn() {
+      if (state.phase !== 'playing' || state.currentTurn === 0) return;
+      state.busy = true;
+      await delay(650);
+      const choice = chooseSmartCard(state.currentTurn);
+      state.busy = false;
+      playCard(state.currentTurn, choice.card.id);
+    }
+
+    function chooseSmartCard(playerIdx) {
+      const legal = getLegalCards(playerIdx);
+      const myTeam = getTeam(playerIdx);
+      const partnerIdx = (playerIdx + 2) % 4;
+      const sortedAsc = [...legal].sort((a, b) => a.rank - b.rank);
+      const nonTrumpsAsc = sortedAsc.filter(c => c.suit !== state.trump);
+      const trumpsAsc = sortedAsc.filter(c => c.suit === state.trump);
+
+      const iHoldStreak = state.streakPlayer === playerIdx;
+      const partnerHoldsStreak = state.streakPlayer === partnerIdx;
+      const oppHoldsStreak = state.streakPlayer !== null && getTeam(state.streakPlayer) !== myTeam;
+
+      // CASE 1: LEADING A TRICK
+      if (state.currentTrick.length === 0) {
+        if (iHoldStreak) {
+          // Try to win immediately to sweep! Avoid Ace if No-Ace-Pickup is ON and we have another high card
+          const highNonAce = [...legal].filter(c => c.rank < 14).sort((a, b) => b.rank - a.rank);
+          if (settings.noAcePickup && state.tricksPlayed < 12 && highNonAce.length > 0 && highNonAce[0].rank >= 12) {
+            return { card: highNonAce[0], reason: `You have a 1-trick streak! Lead ${cardText(highNonAce[0])} to sweep without triggering the Ace Block rule.` };
+          }
+          const best = [...legal].sort((a, b) => {
+            const aScore = a.rank + (a.suit === state.trump ? 3 : 0);
+            const bScore = b.rank + (b.suit === state.trump ? 3 : 0);
+            return bScore - aScore;
+          })[0];
+          return { card: best, reason: `You hold a 1-trick streak with ${state.unclaimedPile} trick(s) in the pile—lead your strongest card (${cardText(best)}) to sweep!` };
+        }
+        // Normal lead: lead an Ace if available, else a low non-trump
+        const ace = legal.find(c => c.rank === 14 && c.suit !== state.trump);
+        if (ace) return { card: ace, reason: `Lead your Ace (${cardText(ace)}) to start a streak and put pressure on opponents.` };
+        const low = nonTrumpsAsc[0] || sortedAsc[0];
+        return { card: low, reason: `Lead a low card (${cardText(low)}) to probe the table and save your high cards & trumps.` };
+      }
+
+      // CASE 2: FOLLOWING A TRICK
+      const currentWinner = evaluateTrickWinner(state.currentTrick);
+      const partnerWinning = currentWinner.player === partnerIdx;
+      const isLastToPlay = state.currentTrick.length === 3;
+
+      // Find cards that can beat currentWinner
+      const winningCards = legal.filter(c => {
+        const sim = [...state.currentTrick, { player: playerIdx, card: c }];
+        return evaluateTrickWinner(sim).player === playerIdx;
+      }).sort((a, b) => {
+        // Prefer winning with non-trump over trump, then lowest winning rank
+        const aT = a.suit === state.trump ? 1 : 0;
+        const bT = b.suit === state.trump ? 1 : 0;
+        if (aT !== bT) return aT - bT;
+        return a.rank - b.rank;
+      });
+
+      // Subcase A: Partner is currently winning AND holds a 1-trick streak -> DO NOT OVERTAKE!
+      if (partnerWinning && partnerHoldsStreak) {
+        const duck = nonTrumpsAsc[0] || sortedAsc[0];
+        return { card: duck, reason: `Your partner is winning and has a 1-trick streak! Play low (${cardText(duck)}) so they can complete the Double Hand sweep.` };
+      }
+
+      // Subcase B: I hold a 1-trick streak -> Try to win to sweep!
+      if (iHoldStreak && winningCards.length > 0) {
+        let pick = winningCards[0];
+        if (settings.noAcePickup && state.tricksPlayed < 12 && pick.rank === 14) {
+          const alt = winningCards.find(c => c.rank !== 14);
+          if (alt) pick = alt;
+        }
+        return { card: pick, reason: `Win this trick with ${cardText(pick)} to complete your Double Hand and sweep ${state.unclaimedPile + 1} tricks!` };
+      }
+
+      // Subcase C: Opponent holds a 1-trick streak -> Actively break it!
+      if (oppHoldsStreak && !partnerWinning && winningCards.length > 0) {
+        const pick = winningCards[0];
+        return { card: pick, reason: `${PLAYER_SHORT[state.streakPlayer]} is about to sweep ${state.unclaimedPile + 1} tricks! Play ${cardText(pick)} to break their streak.` };
+      }
+
+      // Subcase D: Partner is already winning and we're last (or no urgent streak) -> Duck low
+      if (partnerWinning && (isLastToPlay || currentWinner.card.rank >= 13 || currentWinner.card.suit === state.trump)) {
+        const duck = nonTrumpsAsc[0] || sortedAsc[0];
+        return { card: duck, reason: `Your partner is already winning this trick—play a low card (${cardText(duck)}) to conserve strength.` };
+      }
+
+      // Subcase E: Try to win cheaply if possible
+      if (winningCards.length > 0) {
+        const cheapWin = winningCards[0];
+        // Don't waste a high trump if pile is empty and no streak danger
+        if (cheapWin.suit === state.trump && cheapWin.rank >= 12 && state.unclaimedPile === 0 && !oppHoldsStreak) {
+          const duck = nonTrumpsAsc[0] || sortedAsc[0];
+          return { card: duck, reason: `No tricks are piled up yet—save your high trump and discard ${cardText(duck)}.` };
+        }
+        return { card: cheapWin, reason: `Play ${cardText(cheapWin)} to take control of the trick and build a streak.` };
+      }
+
+      // Subcase F: Cannot win -> Discard lowest non-trump
+      const discard = nonTrumpsAsc[0] || sortedAsc[0];
+      return { card: discard, reason: `You can't beat the current winning card—discard your lowest card (${cardText(discard)}).` };
+    }
+
+    function requestHint() {
+      if (state.phase !== 'playing' || state.currentTurn !== 0) return;
+      const rec = chooseSmartCard(0);
+      state.hintCardId = rec.card.id;
+      setCoach(`💡 Hint: ${rec.reason}`);
+      renderPlayerHand();
+    }
+
+    function updateTurnCoachTip() {
+      if (state.streakPlayer === 0) {
+        setCoach(`Your turn! You have a 1-trick streak—win this trick to sweep ${state.unclaimedPile + 1} tricks!`);
+      } else if (state.streakPlayer === 2) {
+        setCoach(`Your turn! Your Partner holds a 1-trick streak (${state.unclaimedPile} in pile). Help them win or protect the pile!`);
+      } else if (state.streakPlayer !== null) {
+        setCoach(`Watch out! ${PLAYER_SHORT[state.streakPlayer]} has a 1-trick streak with ${state.unclaimedPile} in the pile. Try to break it!`);
+      } else if (state.currentTrick.length === 0) {
+        setCoach(`Your turn to lead Trick ${state.tricksPlayed + 1}.`);
+      } else {
+        const ledSuit = state.currentTrick[0].card.suit;
+        const hasSuit = state.hands[0].some(c => c.suit === ledSuit);
+        setCoach(hasSuit
+          ? `Follow ${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]} (highlighted cards).`
+          : `You're void in ${SUIT_NAME[ledSuit]}! You can cut with a Trump (${SUIT_SYMBOL[state.trump]}) or discard.`);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function createCardHTML(card, extraClasses = '', onClickAttr = '') {
+      const isTrump = state.trump && card.suit === state.trump;
+      const colorClass = SUIT_COLOR[card.suit];
+      const rank = RANK_LABEL[card.rank];
+      const sym = SUIT_SYMBOL[card.suit];
+      return `
+        <div class="playing-card ${isTrump ? 'trump-card' : ''} ${extraClasses}" ${onClickAttr}>
+          <div class="flex items-start justify-between leading-none ${colorClass}">
+            <div class="flex flex-col items-center">
+              <span class="font-extrabold text-sm sm:text-base tracking-tighter">${rank}</span>
+              <span class="text-xs sm:text-sm -mt-0.5">${sym}</span>
+            </div>
+            ${isTrump ? '<span class="text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm">★</span>' : ''}
+          </div>
+          <div class="text-center text-2xl sm:text-3xl leading-none ${colorClass} opacity-90">${sym}</div>
+          <div class="flex items-end justify-end leading-none ${colorClass} rotate-180">
+            <div class="flex flex-col items-center">
+              <span class="font-extrabold text-xs sm:text-sm tracking-tighter">${rank}</span>
+              <span class="text-[10px] sm:text-xs -mt-0.5">${sym}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      // HUD
+      document.getElementById('hud-round').textContent = `Round ${state.round}`;
+      document.getElementById('hud-direction').textContent = settings.direction === 'ccw' ? 'CCW ↺' : 'CW ↻';
+
+      const trumpVal = document.getElementById('hud-trump-value');
+      if (state.trump) {
+        const isRed = state.trump === 'hearts' || state.trump === 'diamonds';
+        trumpVal.innerHTML = `<span class="${isRed ? 'text-rose-400' : 'text-white'} text-lg leading-none">${SUIT_SYMBOL[state.trump]}</span> <span>${SUIT_NAME[state.trump]}</span>`;
+      } else {
+        trumpVal.textContent = 'Choosing...';
+      }
+
+      document.getElementById('score-us-tricks').textContent = state.teamTricks[0];
+      document.getElementById('score-them-tricks').textContent = state.teamTricks[1];
+      document.getElementById('score-us-meta').textContent = `(R:${state.roundsWon[0]} C:${state.courts[0]})`;
+      document.getElementById('score-them-meta').textContent = `(R:${state.roundsWon[1]} C:${state.courts[1]})`;
+
+      // Hint button state
+      document.getElementById('btn-hint').disabled = !(state.phase === 'playing' && state.currentTurn === 0);
+
+      // Player Badges
+      for (let p = 0; p < 4; p++) {
+        const badge = document.getElementById(`badge-${p}`);
+        const isTurn = state.phase === 'playing' && state.currentTurn === p;
+        badge.classList.toggle('ring-2', isTurn);
+        badge.classList.toggle('ring-amber-400', isTurn);
+        badge.classList.toggle('bg-amber-500/20', isTurn);
+
+        document.getElementById(`cards-count-${p}`).textContent = p === 0 || p === 2
+          ? `${state.hands[p].length}`
+          : `${state.hands[p].length} cards`;
+
+        const roleEl = document.getElementById(`role-${p}`);
+        if (p === state.dealer) {
+          roleEl.textContent = 'Dealer';
+          roleEl.classList.remove('hidden');
+        } else if (p === state.trumpCaller) {
+          roleEl.textContent = 'Caller';
+          roleEl.classList.remove('hidden');
+        } else {
+          roleEl.classList.add('hidden');
+        }
+
+        const streakEl = document.getElementById(`streak-${p}`);
+        if (state.streakPlayer === p) {
+          streakEl.classList.remove('hidden');
+        } else {
+          streakEl.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('turn-indicator').classList.toggle('hidden', !(state.phase === 'playing' && state.currentTurn === 0));
+
+      // Center Slots
+      for (let p = 0; p < 4; p++) {
+        const slot = document.getElementById(`slot-${p}`);
+        const play = state.currentTrick.find(t => t.player === p);
+        slot.innerHTML = play ? createCardHTML(play.card, 'card-drop') : '';
+      }
+
+      // Unclaimed Pile Widget
+      document.getElementById('pile-count').textContent = state.unclaimedPile;
+      const stackVisual = document.getElementById('pile-stack-visual');
+      if (state.unclaimedPile === 0) {
+        stackVisual.innerHTML = '<span class="text-xs text-white/40 italic">Empty</span>';
+      } else {
+        const count = Math.min(state.unclaimedPile, 6);
+        let html = '<div class="flex items-center justify-center">';
+        for (let i = 0; i < count; i++) {
+          html += `<div class="mini-card-back" style="margin-left:${i === 0 ? 0 : -14}px; transform: rotate(${(i - count / 2) * 5}deg)"></div>`;
+        }
+        html += '</div>';
+        stackVisual.innerHTML = html;
+      }
+
+      const streakInfo = document.getElementById('pile-streak-info');
+      if (state.streakPlayer !== null) {
+        streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (1/2)</span> — Needs 1 more!`;
+      } else {
+        streakInfo.textContent = 'No active streak';
+      }
+
+      renderPlayerHand();
+    }
+
+    function renderPlayerHand() {
+      const container = document.getElementById('player-hand');
+      const hand = state.hands[0];
+      const isMyTurn = state.phase === 'playing' && state.currentTurn === 0;
+      const legalIds = isMyTurn ? new Set(getLegalCards(0).map(c => c.id)) : new Set();
+
+      container.innerHTML = hand.map((card, idx) => {
+        let cls = '';
+        let clickAttr = '';
+        if (isMyTurn) {
+          if (legalIds.has(card.id)) {
+            cls = 'playable';
+            clickAttr = `onclick="playCard(0, '${card.id}')"`;
+          } else {
+            cls = 'unplayable';
+            clickAttr = `onclick="playCard(0, '${card.id}')"`;
+          }
+        }
+        if (state.hintCardId === card.id) cls += ' hinted';
+        return createCardHTML(card, cls, `${clickAttr} style="z-index:${idx + 1}"`);
+      }).join('');
+    }
+
+    // =========================================================================
+    // UI CONTROLS & MODALS
+    // =========================================================================
+    function toggleCoachMode() {
+      settings.coachMode = !settings.coachMode;
+      const btn = document.getElementById('btn-coach');
+      const bar = document.getElementById('coach-bar');
+      btn.innerHTML = `<span>🎓</span><span class="hidden md:inline">Coach: ${settings.coachMode ? 'ON' : 'OFF'}</span>`;
+      bar.classList.toggle('hidden', !settings.coachMode);
+    }
+
+    function updateSettings() {
+      settings.noAcePickup = document.getElementById('opt-no-ace-pickup').checked;
+      settings.direction = document.getElementById('opt-direction').value;
+      settings.speed = document.getElementById('opt-speed').value;
+      renderAll();
+      showToast('Settings updated!');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Initialize game on load
+    window.onload = () => {
+      startNewMatch();
+    };
+  </script>
+</body>
+</html>
