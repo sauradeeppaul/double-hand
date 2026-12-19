@@ -10,16 +10,16 @@ export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = 
     <div class="playing-card ${isTrump ? 'trump-card' : ''} ${extraClasses}" ${extraAttrs}>
       <div class="flex items-start justify-between leading-none ${colorClass}">
         <div class="flex flex-col items-center">
-          <span class="font-extrabold text-sm sm:text-base tracking-tighter">${rank}</span>
-          <span class="text-xs sm:text-sm -mt-0.5">${sym}</span>
+          <span class="font-extrabold text-xs sm:text-base tracking-tighter">${rank}</span>
+          <span class="text-[11px] sm:text-sm -mt-0.5">${sym}</span>
         </div>
-        ${isTrump ? '<span class="text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm">★</span>' : ''}
+        ${isTrump ? '<span class="text-[8px] sm:text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm">★</span>' : ''}
       </div>
-      <div class="text-center text-2xl sm:text-3xl leading-none ${colorClass} opacity-90">${sym}</div>
+      <div class="text-center text-xl sm:text-3xl leading-none ${colorClass} opacity-90">${sym}</div>
       <div class="flex items-end justify-end leading-none ${colorClass} rotate-180">
         <div class="flex flex-col items-center">
-          <span class="font-extrabold text-xs sm:text-sm tracking-tighter">${rank}</span>
-          <span class="text-[10px] sm:text-xs -mt-0.5">${sym}</span>
+          <span class="font-extrabold text-[11px] sm:text-sm tracking-tighter">${rank}</span>
+          <span class="text-[9px] sm:text-xs -mt-0.5">${sym}</span>
         </div>
       </div>
     </div>
@@ -32,7 +32,7 @@ export function renderPlayerHand(state, doc = document) {
   const isMyTurn = state.phase === 'playing' && state.currentTurn === 0 && !state.busy;
   const legalIds = isMyTurn ? new Set(getLegalCards(state, 0).map(c => c.id)) : new Set();
 
-  container.innerHTML = hand.map((card, idx) => {
+  const renderCard = (card, idx) => {
     let cls = '';
     let dataAttr = '';
     if (isMyTurn) {
@@ -41,5 +41,15 @@ export function renderPlayerHand(state, doc = document) {
     }
     if (state.hintCardId === card.id) cls += ' hinted';
     return createCardHTML(card, state.trump, cls, `${dataAttr} style="z-index:${idx + 1}"`);
-  }).join('');
+  };
+
+  if (hand.length <= 7) {
+    container.innerHTML = `<div class="hand-row">${hand.map((c, i) => renderCard(c, i)).join('')}</div>`;
+    return;
+  }
+
+  const splitAt = Math.ceil(hand.length / 2);
+  const topRow = hand.slice(0, splitAt).map((c, i) => renderCard(c, i)).join('');
+  const bottomRow = hand.slice(splitAt).map((c, i) => renderCard(c, splitAt + i)).join('');
+  container.innerHTML = `<div class="hand-row">${topRow}</div><div class="hand-row">${bottomRow}</div>`;
 }

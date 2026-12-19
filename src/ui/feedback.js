@@ -42,7 +42,7 @@ export function createUI(scheduler, doc = document) {
   function syncCoachModeUI(enabled) {
     const btn = doc.getElementById('btn-coach');
     const bar = doc.getElementById('coach-bar');
-    btn.innerHTML = `<span>🎓</span><span class="hidden md:inline">Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
+    btn.innerHTML = `<span>🎓</span><span class="hidden lg:inline">Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
     bar.classList.toggle('hidden', !enabled);
   }
 

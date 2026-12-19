@@ -5,6 +5,8 @@ export function renderAll(state, settings, doc = document) {
   // HUD
   doc.getElementById('hud-round').textContent = `Round ${state.round}`;
   doc.getElementById('hud-direction').textContent = state.roundDirection === 'ccw' ? 'CCW ↺' : 'CW ↻';
+  const arenaMark = doc.getElementById('arena-direction-emblem');
+  if (arenaMark) arenaMark.textContent = state.roundDirection === 'ccw' ? '↺' : '↻';
 
   const trumpVal = doc.getElementById('hud-trump-value');
   if (state.trump) {
