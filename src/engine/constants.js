@@ -1,0 +1,47 @@
+export const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
+
+export const SUIT_SYMBOL = {
+  spades: '♠',
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣'
+};
+
+export const SUIT_NAME = {
+  spades: 'Spades',
+  hearts: 'Hearts',
+  diamonds: 'Diamonds',
+  clubs: 'Clubs'
+};
+
+export const SUIT_COLOR = {
+  spades: 'text-slate-900',
+  hearts: 'text-rose-600',
+  diamonds: 'text-rose-600',
+  clubs: 'text-slate-900'
+};
+
+export const PLAYER_NAMES = ['You (South)', 'East', 'Partner (North)', 'West'];
+export const PLAYER_SHORT = ['You', 'East', 'Partner', 'West'];
+
+export const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+export const RANK_LABEL = {
+  14: 'A',
+  13: 'K',
+  12: 'Q',
+  11: 'J',
+  10: '10',
+  9: '9',
+  8: '8',
+  7: '7',
+  6: '6',
+  5: '5',
+  4: '4',
+  3: '3',
+  2: '2'
+};
+
+export function cardText(card) {
+  return `${RANK_LABEL[card.rank]}${SUIT_SYMBOL[card.suit]}`;
+}

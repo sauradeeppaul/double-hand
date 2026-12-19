@@ -1,0 +1,149 @@
+:root {
+  --felt-center: #16653e;
+  --felt-mid: #0e472b;
+  --felt-edge: #062114;
+  --gold: #e5c158;
+  --gold-soft: rgba(229, 193, 88, 0.25);
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: radial-gradient(circle at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 52%, var(--felt-edge) 100%);
+  color: #f8fafc;
+  min-height: 100vh;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+/* Subtle felt texture overlay */
+.felt-surface {
+  background-image:
+    radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0),
+    radial-gradient(circle at 50% 45%, rgba(22,101,62,0.5) 0%, rgba(6,33,20,0.9) 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+
+/* Playing Card Styling */
+.playing-card {
+  position: relative;
+  width: 68px;
+  height: 98px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #ffffff 0%, #f8fafc 75%, #eef2f6 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #cbd5e1;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, opacity 0.18s ease, filter 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px 6px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .playing-card {
+    width: 80px;
+    height: 116px;
+    padding: 6px 7px;
+  }
+}
+
+.playing-card.trump-card {
+  border: 2px solid #eab308;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 10px rgba(234, 179, 8, 0.35);
+}
+
+.playing-card.playable {
+  cursor: pointer;
+}
+
+.playing-card.playable:hover {
+  transform: translateY(-16px) scale(1.04);
+  box-shadow: 0 16px 24px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(229, 193, 88, 0.8);
+  z-index: 40 !important;
+}
+
+.playing-card.unplayable {
+  opacity: 0.52;
+  filter: grayscale(35%) brightness(0.85);
+  cursor: not-allowed;
+}
+
+.playing-card.hinted {
+  transform: translateY(-18px) scale(1.06);
+  border: 2.5px solid #38bdf8 !important;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 14px 24px rgba(0, 0, 0, 0.6) !important;
+  z-index: 45 !important;
+  animation: hintPulse 1.3s infinite ease-in-out;
+}
+
+@keyframes hintPulse {
+  0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.7), 0 14px 24px rgba(0, 0, 0, 0.55); }
+  50% { box-shadow: 0 0 28px rgba(56, 189, 248, 1), 0 16px 26px rgba(0, 0, 0, 0.65); }
+}
+
+/* Played table card animation */
+@keyframes cardDrop {
+  0% { opacity: 0; transform: scale(1.18) translateY(-14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.card-drop {
+  animation: cardDrop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Sweep celebration animation */
+@keyframes bannerPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(0.95); }
+}
+
+.banner-pop {
+  animation: bannerPop 1.85s ease forwards;
+}
+
+/* Card overlap in player hand */
+.hand-container .playing-card:not(:first-child) {
+  margin-left: -26px;
+}
+
+@media (min-width: 640px) {
+  .hand-container .playing-card:not(:first-child) {
+    margin-left: -22px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hand-container .playing-card:not(:first-child) {
+    margin-left: -14px;
+  }
+}
+
+/* Mini stacked card backs for unclaimed pile */
+.mini-card-back {
+  width: 24px;
+  height: 34px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    45deg,
+    #7f1d1d,
+    #7f1d1d 3px,
+    #991b1b 3px,
+    #991b1b 6px
+  );
+  border: 1.5px solid #fef3c7;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+}
+
+/* Custom scrollbar for modals */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(229,193,88,0.45); border-radius: 4px; }
