@@ -1,7 +1,7 @@
-import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES } from '../engine/constants.js';
-import { getKnownTrump } from '../engine/rules.js';
-import { renderAll } from './renderer.js';
-import { renderPlayerHand } from './cards.js';
+import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES } from '../engine/constants.js?v=20261219b';
+import { getKnownTrump } from '../engine/rules.js?v=20261219b';
+import { renderAll } from './renderer.js?v=20261219b';
+import { renderPlayerHand } from './cards.js?v=20261219b';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {

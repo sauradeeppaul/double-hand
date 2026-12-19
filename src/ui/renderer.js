@@ -6,9 +6,9 @@ import {
   PLAYER_SHORT,
   SUIT_NAME,
   SUIT_SYMBOL
-} from '../engine/constants.js';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js';
-import { createCardHTML, renderPlayerHand } from './cards.js';
+} from '../engine/constants.js?v=20261219b';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=20261219b';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=20261219b';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');

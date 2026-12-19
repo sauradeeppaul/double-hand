@@ -7,14 +7,14 @@ import {
   SUIT_SYMBOL,
   TEAM_NAMES,
   cardText
-} from '../engine/constants.js';
+} from '../engine/constants.js?v=20261219b';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js';
-import { resetMatchState, resetRoundState } from '../engine/state.js';
+} from '../engine/deck.js?v=20261219b';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=20261219b';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -26,10 +26,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js';
-import { chooseAITrump } from '../ai/trump.js';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js';
+} from '../engine/rules.js?v=20261219b';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=20261219b';
+import { chooseAITrump } from '../ai/trump.js?v=20261219b';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=20261219b';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {

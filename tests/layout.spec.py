@@ -323,6 +323,8 @@ def verify_viewport(browser, base_url, vp):
         timeout=5000,
     )
 
+    assert page.evaluate("() => window.__doubleHandBooted === true"), f"{vp['name']}: game did not signal boot"
+    assert page.eval_on_selector("#boot-error", "el => el.classList.contains('hidden')"), f"{vp['name']}: boot error overlay is visible"
     assert not errors, f"{vp['name']}: runtime/console errors: {errors}"
     context.close()
     print(f"PASS [{vp['name']} {vp['width']}x{vp['height']}]")

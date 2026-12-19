@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/main.css?v=20261219b" />
 </head>
 <body class="felt-surface flex flex-col">
 
@@ -422,6 +422,32 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <!-- BOOT WATCHDOG: if game modules fail to load (stale cache / network), offer a one-tap reload -->
+  <div id="boot-error" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-6">
+    <div class="max-w-sm w-full rounded-2xl bg-emerald-950 border-2 border-amber-400/70 p-5 text-center shadow-2xl">
+      <div class="font-display font-bold text-lg text-amber-200 mb-1">The game didn't load</div>
+      <p class="text-xs text-emerald-100/85 mb-4">This usually happens right after an update. Tap below to load the latest version.</p>
+      <button id="btn-boot-reload" type="button" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-sm">Reload Game</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function showBootError() {
+        if (window.__doubleHandBooted) return;
+        var el = document.getElementById('boot-error');
+        if (el) el.classList.remove('hidden');
+      }
+      window.addEventListener('error', function (e) {
+        if (!window.__doubleHandBooted && e && e.filename && e.filename.indexOf('/src/') !== -1) showBootError();
+      });
+      setTimeout(showBootError, 6000);
+      document.getElementById('btn-boot-reload').addEventListener('click', function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set('r', Date.now().toString(36));
+        window.location.replace(url.toString());
+      });
+    })();
+  </script>
+  <script type="module" src="./src/main.js?v=20261219b"></script>
 </body>
 </html>

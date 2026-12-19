@@ -1,9 +1,9 @@
-import { TARGET_SCORE_OPTIONS } from './engine/constants.js';
-import { createSettings, createState } from './engine/state.js';
-import { createScheduler } from './game/scheduler.js';
-import { createGameController } from './game/controller.js';
-import { createUI } from './ui/feedback.js';
-import { bindUIEvents } from './ui/events.js';
+import { TARGET_SCORE_OPTIONS } from './engine/constants.js?v=20261219b';
+import { createSettings, createState } from './engine/state.js?v=20261219b';
+import { createScheduler } from './game/scheduler.js?v=20261219b';
+import { createGameController } from './game/controller.js?v=20261219b';
+import { createUI } from './ui/feedback.js?v=20261219b';
+import { bindUIEvents } from './ui/events.js?v=20261219b';
 
 const STORAGE_KEY = 'doubleHandOptions_v2';
 
@@ -74,6 +74,7 @@ function initApp() {
   ui.syncCoachModeUI(settings.coachMode);
   bindUIEvents({ controller, ui });
   controller.startNewMatch();
+  window.__doubleHandBooted = true;
 }
 
 if (document.readyState === 'loading') {
