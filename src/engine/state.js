@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=20261219b';
+import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=20261220a';
 
 export function createSettings() {
   return {
@@ -41,6 +41,7 @@ export function createState() {
     trumpCaller: 0,
     callingTeam: 0,
     bid: MIN_BID,
+    cleanSweepCalled: false, // true only for the post-deal 13 Clean Sweep override (+/-26)
     bidding: createAuctionState(0),
     roundDirection: 'ccw', // Locked per round so mid-round direction toggles never break turn order
     trump: null,
@@ -87,6 +88,7 @@ export function resetRoundState(state, settings, firstBidder, deck) {
   state.trumpCaller = firstBidder;
   state.callingTeam = (firstBidder === 0 || firstBidder === 2) ? 0 : 1;
   state.bid = MIN_BID;
+  state.cleanSweepCalled = false;
   state.bidding = createAuctionState(firstBidder);
   state.trump = null;
   state.trumpRevealed = false;

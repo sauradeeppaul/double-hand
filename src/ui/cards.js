@@ -1,6 +1,6 @@
-import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=20261219b';
-import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=20261219b';
-import { getLegalCards } from '../engine/rules.js?v=20261219b';
+import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=20261220a';
+import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=20261220a';
+import { getLegalCards } from '../engine/rules.js?v=20261220a';
 
 export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = '', trumpHidden = false) {
   const isTrump = Boolean(trumpSuit && card.suit === trumpSuit);

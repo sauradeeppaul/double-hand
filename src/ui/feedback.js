@@ -1,14 +1,14 @@
-import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES } from '../engine/constants.js?v=20261219b';
-import { getKnownTrump } from '../engine/rules.js?v=20261219b';
-import { renderAll } from './renderer.js?v=20261219b';
-import { renderPlayerHand } from './cards.js?v=20261219b';
+import { PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES } from '../engine/constants.js?v=20261220a';
+import { getKnownTrump } from '../engine/rules.js?v=20261220a';
+import { renderAll } from './renderer.js?v=20261220a';
+import { renderPlayerHand } from './cards.js?v=20261220a';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {
     const el = doc.getElementById('toast');
     el.textContent = msg;
     el.classList.remove('hidden');
-    scheduler.scheduleNamed('toast', () => el.classList.add('hidden'), 2600);
+    scheduler.scheduleNamed('toast', () => el.classList.add('hidden'), 3200);
   }
 
   function setCoach(msg) {

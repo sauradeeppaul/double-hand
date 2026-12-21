@@ -400,7 +400,7 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
     }
 
     const summary = finishRoundState(state, settings);
-    const expectedStake = summary.bid === 13 ? 26 : summary.bid;
+    const expectedStake = state.cleanSweepCalled ? 26 : summary.bid;
     assert.equal(Math.abs(summary.scoreDelta), expectedStake);
   }
 

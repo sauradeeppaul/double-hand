@@ -1,12 +1,12 @@
-import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=20261219b';
-import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=20261219b';
+import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=20261220a';
+import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=20261220a';
 import {
   unseenHigherCount,
   remainingUnseenInSuit,
   isBossCard,
   hasKnownCutThreat,
   isSafeAgainstOpponents
-} from './tracker.js?v=20261219b';
+} from './tracker.js?v=20261220a';
 
 export function pickBestDiscard(state, cards, playerIdx) {
   const knownTrump = getKnownTrump(state, playerIdx);

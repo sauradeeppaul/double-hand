@@ -4,7 +4,7 @@ import {
   MAX_BID,
   MIN_BID,
   PLAYER_NAMES
-} from './constants.js?v=20261219b';
+} from './constants.js?v=20261220a';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
@@ -98,6 +98,7 @@ export function applyAuctionAction(state, playerIdx, action) {
 
 export function applyCleanSweepCall(state, playerIdx) {
   state.bid = MAX_BID;
+  state.cleanSweepCalled = true;
   state.bidding.highBid = MAX_BID;
   state.bidding.highBidder = playerIdx;
   state.bidding.bids[playerIdx] = MAX_BID;
@@ -317,7 +318,8 @@ export function finishRoundState(state, settings = {}) {
   const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
   const callerTricks = state.teamTricks[callerTeam];
   const bid = state.bid || MIN_BID;
-  const isCleanSweepBid = bid === MAX_BID;
+  // Only the post-deal override is worth +/-26; a plain 13 call in the auction scores +/-13.
+  const isCleanSweepBid = Boolean(state.cleanSweepCalled);
   const bidMade = callerTricks >= bid;
 
   const stake = isCleanSweepBid ? CLEAN_SWEEP_POINTS : bid;

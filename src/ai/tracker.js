@@ -1,4 +1,4 @@
-import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=20261219b';
+import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=20261220a';
 
 export function unseenHigherCount(state, card, playerIdx) {
   const played = state.playedBySuit[card.suit];

@@ -202,10 +202,11 @@ test('finishRoundState awards +call/-call (no camping bonus), ±26 on 13 Clean S
   assert.equal(summary.scoreDelta, -10);
   assert.deepEqual(state.matchScore, [8, -10]);
 
-  // 3. Team 0 calls 13 Clean Sweep and captures 12 -> -26 penalty
+  // 3. Team 0 makes the post-deal 13 Clean Sweep override and captures 12 -> -26 penalty
   state.trumpCaller = 2;
   state.callingTeam = 0;
   state.bid = 13;
+  state.cleanSweepCalled = true;
   state.teamTricks = [12, 1];
   summary = finishRoundState(state, settings);
   assert.equal(summary.scoreDelta, -26);
@@ -216,12 +217,41 @@ test('finishRoundState awards +call/-call (no camping bonus), ±26 on 13 Clean S
   state.trumpCaller = 0;
   state.callingTeam = 0;
   state.bid = 13;
+  state.cleanSweepCalled = true;
   state.teamTricks = [13, 0];
   summary = finishRoundState(state, settings);
   assert.equal(summary.scoreDelta, 26);
   assert.deepEqual(state.matchScore, [76, 10]);
   assert.equal(state.matchWinner, 0);
   assert.equal(summary.matchWinner, 0);
+});
+
+test('a plain 13 call in the auction scores +/-13, and the override flag resets each round', () => {
+  const state = createState();
+  const settings = createSettings();
+  resetRoundState(state, settings, 0, createDeck());
+  state.phase = 'bidding';
+
+  const res = applyAuctionAction(state, 0, { type: 'bid', amount: 13 });
+  assert.equal(res.done, true);
+  assert.equal(state.bid, 13);
+  assert.equal(state.cleanSweepCalled, false);
+
+  state.teamTricks = [13, 0];
+  assert.equal(finishRoundState(state, settings).scoreDelta, 13);
+
+  resetRoundState(state, settings, 0, createDeck());
+  state.bid = 13;
+  state.callingTeam = 0;
+  state.teamTricks = [12, 1];
+  assert.equal(finishRoundState(state, settings).scoreDelta, -13);
+
+  // Post-deal override is the only +/-26 path
+  resetRoundState(state, settings, 0, createDeck());
+  applyCleanSweepCall(state, 2);
+  assert.equal(state.cleanSweepCalled, true);
+  resetRoundState(state, settings, 0, createDeck());
+  assert.equal(state.cleanSweepCalled, false);
 });
 
 test('resolveTrickOutcome handles Double Hand, No Ace Pick-Up, and 13th trick', () => {

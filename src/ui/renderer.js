@@ -6,9 +6,9 @@ import {
   PLAYER_SHORT,
   SUIT_NAME,
   SUIT_SYMBOL
-} from '../engine/constants.js?v=20261219b';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=20261219b';
-import { createCardHTML, renderPlayerHand } from './cards.js?v=20261219b';
+} from '../engine/constants.js?v=20261220a';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=20261220a';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=20261220a';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');
@@ -47,7 +47,7 @@ function renderCallHud(state, doc) {
     return;
   }
 
-  const label = state.bid === MAX_BID ? '13 Sweep' : `${state.bid}`;
+  const label = state.cleanSweepCalled ? '13 Sweep' : `${state.bid}`;
   callEl.textContent = `${label} (${PLAYER_SHORT[state.trumpCaller]})`;
 }
 
@@ -113,7 +113,7 @@ function renderOverlayPanels(state, doc) {
       const sub = doc.getElementById('trump-selector-subtitle');
       if (sub) {
         sub.textContent = state.phase === 'chooseTrump13'
-          ? '13 Clean Sweep (±26 pts)! Pick your Hidden Trump (Rang) from all 13 cards.'
+          ? '13 Clean Sweep override (±26 pts)! Pick your Hidden Trump (Rang) from all 13 cards.'
           : `You won the call at ${state.bid} tricks! Pick your Hidden Trump—it stays secret until opened.`;
       }
     }

@@ -7,14 +7,14 @@ import {
   SUIT_SYMBOL,
   TEAM_NAMES,
   cardText
-} from '../engine/constants.js?v=20261219b';
+} from '../engine/constants.js?v=20261220a';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=20261219b';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=20261219b';
+} from '../engine/deck.js?v=20261220a';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=20261220a';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -26,10 +26,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=20261219b';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=20261219b';
-import { chooseAITrump } from '../ai/trump.js?v=20261219b';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=20261219b';
+} from '../engine/rules.js?v=20261220a';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=20261220a';
+import { chooseAITrump } from '../ai/trump.js?v=20261220a';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=20261220a';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -112,7 +112,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     state.busy = true;
     ui.renderAll(state, settings);
-    if (!(await scheduler.wait(480, token))) return;
+    if (!(await scheduler.wait(900, token))) return;
     if (state.phase !== 'bidding') return;
 
     const aiAction = chooseAIBid(state, settings, bidder);
@@ -380,14 +380,14 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     const aiPlayer = state.currentTurn;
     state.busy = true;
     ui.renderAll(state, settings);
-    if (!(await scheduler.wait(600, token))) return;
+    if (!(await scheduler.wait(1150, token))) return;
     if (state.phase !== 'playing' || state.currentTurn !== aiPlayer) return;
 
     if (canOpenTrump(state, aiPlayer)) {
       const decision = decideOpenTrump(state, settings, aiPlayer);
       if (decision.open) {
         openTrump(aiPlayer, true);
-        if (!(await scheduler.wait(650, token))) return;
+        if (!(await scheduler.wait(1200, token))) return;
         if (state.phase !== 'playing' || state.currentTurn !== aiPlayer) return;
       }
     }
@@ -402,7 +402,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     const token = scheduler.getToken();
     state.phase = 'trickEnd';
     state.busy = true;
-    if (!(await scheduler.wait(850, token))) return;
+    if (!(await scheduler.wait(1700, token))) return;
 
     const outcome = resolveTrickOutcome(state, settings);
     const { winner, winCard, winTeam } = outcome;
@@ -413,7 +413,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       ui.setCoach(
         `${PLAYER_NAMES[winner]} won the final 13th trick and swept the remaining ${swept} trick${swept > 1 ? 's' : ''}!`
       );
-      if (!(await scheduler.wait(1400, token))) return;
+      if (!(await scheduler.wait(2000, token))) return;
       finishRound();
       return;
     }
@@ -429,7 +429,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       ui.setCoach(
         `DOUBLE HAND! ${PLAYER_NAMES[winner]} won 2 tricks in a row and swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}!`
       );
-      if (!(await scheduler.wait(1200, token))) return;
+      if (!(await scheduler.wait(1900, token))) return;
     } else {
       const { prevStreak, pileAfter } = outcome;
       if (prevStreak !== null && getTeam(prevStreak) === winTeam) {
