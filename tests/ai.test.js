@@ -46,7 +46,7 @@ test('chooseAITrump prefers 2-card suits over singleton Ace and scales up to 13-
 test('chooseAIBid bids strongly on monster 5-card hands, passes weak hands, and avoids overbidding partner', () => {
   const settings = createSettings();
 
-  // Strong 5-card hand opens at 8
+  // Strong 5-card hand opens at 9
   {
     const state = createState();
     resetRoundState(state, settings, 0, []);
@@ -54,7 +54,7 @@ test('chooseAIBid bids strongly on monster 5-card hands, passes weak hands, and 
     state.hands[0] = [C('spades', 14), C('spades', 13), C('spades', 11), C('hearts', 14), C('hearts', 13)];
     const action = chooseAIBid(state, settings, 0);
     assert.equal(action.type, 'bid');
-    assert.equal(action.amount, 8);
+    assert.equal(action.amount, 9);
   }
 
   // Weak 5-card hand passes
@@ -67,14 +67,14 @@ test('chooseAIBid bids strongly on monster 5-card hands, passes weak hands, and 
     assert.equal(action.type, 'pass');
   }
 
-  // Partner holds bid at 8 -> moderate 8-trick hand passes rather than inflating own team's required target to 9
+  // Partner holds bid at 9 -> moderate 9-trick hand passes rather than inflating own team's required target to 10
   {
     const state = createState();
     resetRoundState(state, settings, 2, []);
     state.phase = 'bidding';
-    state.bidding.highBid = 8;
+    state.bidding.highBid = 9;
     state.bidding.highBidder = 2;
-    state.bidding.bids[2] = 8;
+    state.bidding.bids[2] = 9;
     state.bidding.currentBidder = 0;
     state.hands[0] = [C('hearts', 14), C('hearts', 12), C('hearts', 6), C('clubs', 9), C('diamonds', 4)];
     const action = chooseAIBid(state, settings, 0);
@@ -371,6 +371,7 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
     state.trickLeader = state.trumpCaller;
     state.currentTurn = state.trumpCaller;
     let endedHidden = false;
+    let endedImpossible = false;
 
     for (let t = 0; t < 13; t++) {
       if (game % 10 === 0 && t === 5) {
@@ -410,18 +411,31 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
         endedHidden = true;
         break;
       }
+      if (out.callImpossible) {
+        endedImpossible = true;
+        break;
+      }
     }
 
     if (state.trumpRevealed) trumpOpenedRounds += 1;
-    assert.equal(state.teamTricks[0] + state.teamTricks[1], endedHidden ? 12 : 13);
     assert.equal(state.unclaimedPile, 0);
-    for (let p = 0; p < 4; p++) {
-      const expectedLeft = endedHidden && p !== state.trumpCaller ? 1 : 0;
-      assert.equal(state.hands[p].length, expectedLeft);
+    if (endedImpossible) {
+      assert.equal(state.teamTricks[0] + state.teamTricks[1], state.tricksPlayed);
+      assert.ok(state.teamTricks[1 - state.callingTeam] > 13 - state.bid);
+      for (let p = 0; p < 4; p++) {
+        assert.equal(state.hands[p].length, 13 - state.tricksPlayed);
+      }
+    } else {
+      assert.equal(state.teamTricks[0] + state.teamTricks[1], endedHidden ? 12 : 13);
+      for (let p = 0; p < 4; p++) {
+        const expectedLeft = endedHidden && p !== state.trumpCaller ? 1 : 0;
+        assert.equal(state.hands[p].length, expectedLeft);
+      }
     }
 
     const summary = finishRoundState(state, settings);
     if (endedHidden) assert.equal(summary.bidMade, true);
+    if (endedImpossible) assert.equal(summary.bidMade, false);
     const expectedStake = state.cleanSweepCalled ? 26 : summary.bid;
     assert.equal(Math.abs(summary.scoreDelta), expectedStake);
   }

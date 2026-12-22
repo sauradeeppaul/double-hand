@@ -1,10 +1,11 @@
 import {
   CLEAN_SWEEP_POINTS,
   DEFAULT_TARGET_SCORE,
+  FORCED_BID,
   MAX_BID,
   MIN_BID,
   PLAYER_NAMES
-} from './constants.js?v=mxyd7761';
+} from './constants.js?v=mxydro43';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
@@ -23,7 +24,7 @@ export function getKnownTrump(state, playerIdx) {
 }
 
 // ============================================================================
-// AUCTION (POINT CALLING: 8..13) & POST-DEAL 13 CLEAN SWEEP OVERRIDE
+// AUCTION (POINT CALLING: 9..13, ALL PASS = FORCED 8) & 13 OVERRIDE
 // ============================================================================
 export function getMinNextBid(state) {
   return state.bidding.highBid === 0 ? MIN_BID : state.bidding.highBid + 1;
@@ -78,15 +79,15 @@ export function applyAuctionAction(state, playerIdx, action) {
     }
 
     if (auction.highBidder === null && auction.passed.size === 4) {
-      // Everyone passed: first bidder (person next to Dealer) takes minimum call of 8
+      // Everyone passed: first bidder (person next to Dealer) takes forced call of 8
       const forcedCaller = state.firstBidder;
-      auction.highBid = MIN_BID;
+      auction.highBid = FORCED_BID;
       auction.highBidder = forcedCaller;
-      auction.bids[forcedCaller] = MIN_BID;
-      state.bid = MIN_BID;
+      auction.bids[forcedCaller] = FORCED_BID;
+      state.bid = FORCED_BID;
       state.trumpCaller = forcedCaller;
       state.callingTeam = getTeam(forcedCaller);
-      return { ok: true, done: true, winner: forcedCaller, bid: MIN_BID, forced: true };
+      return { ok: true, done: true, winner: forcedCaller, bid: FORCED_BID, forced: true };
     }
 
     auction.currentBidder = findNextActiveBidder(state, playerIdx);
@@ -378,7 +379,11 @@ export function resolveTrickOutcome(state, settings) {
     state.streakPlayer = null;
     state.streakCount = 0;
     state.aceBlocked = false;
-    return { type: 'doubleHand', winner, winCard, winTeam, swept };
+    const callImpossible = isCallImpossible(state);
+    if (callImpossible) {
+      state.endedImpossible = true;
+    }
+    return { type: 'doubleHand', winner, winCard, winTeam, swept, callImpossible };
   }
 
   const prevStreak = state.streakPlayer;
@@ -395,6 +400,13 @@ export function resolveTrickOutcome(state, settings) {
   };
 }
 
+export function isCallImpossible(state) {
+  const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
+  const defenderTeam = 1 - callerTeam;
+  const bid = state.bid || FORCED_BID;
+  return state.teamTricks[defenderTeam] > (13 - bid);
+}
+
 export function finishRoundState(state, settings = {}) {
   state.phase = 'roundEnd';
   state.busy = false;
@@ -404,10 +416,11 @@ export function finishRoundState(state, settings = {}) {
   const them = state.teamTricks[1];
   const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
   const callerTricks = state.teamTricks[callerTeam];
-  const bid = state.bid || MIN_BID;
+  const bid = state.bid || FORCED_BID;
   // Only the post-deal override is worth +/-26; a plain 13 call in the auction scores +/-13.
   const isCleanSweepBid = Boolean(state.cleanSweepCalled);
   const endedHidden = Boolean(state.endedHidden);
+  const endedImpossible = Boolean(state.endedImpossible);
   const bidMade = endedHidden ? true : callerTricks >= bid;
 
   const stake = isCleanSweepBid ? CLEAN_SWEEP_POINTS : bid;
@@ -444,6 +457,7 @@ export function finishRoundState(state, settings = {}) {
     bid,
     isCleanSweepBid,
     endedHidden,
+    endedImpossible,
     bidMade,
     scoreDelta,
     matchScore: [...state.matchScore],

@@ -1,7 +1,7 @@
-import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyd7761';
-import { getKnownTrump } from '../engine/rules.js?v=mxyd7761';
-import { renderAll } from './renderer.js?v=mxyd7761';
-import { renderPlayerHand } from './cards.js?v=mxyd7761';
+import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxydro43';
+import { getKnownTrump } from '../engine/rules.js?v=mxydro43';
+import { renderAll } from './renderer.js?v=mxydro43';
+import { renderPlayerHand } from './cards.js?v=mxydro43';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {
@@ -28,8 +28,8 @@ export function createUI(scheduler, doc = document) {
     scheduler.clearNamed('banner');
     content.textContent = text;
     content.className = isGold
-      ? 'px-5 py-3.5 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-emerald-950 font-display font-extrabold text-base sm:text-2xl shadow-2xl border-2 border-white text-center whitespace-nowrap'
-      : 'px-5 py-3.5 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 text-white font-display font-extrabold text-base sm:text-2xl shadow-2xl border-2 border-amber-300 text-center whitespace-nowrap';
+      ? 'px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 text-emerald-950 font-display font-extrabold text-base sm:text-2xl shadow-xl border border-amber-100/80 text-center whitespace-nowrap'
+      : 'px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white font-display font-extrabold text-base sm:text-2xl shadow-xl border border-rose-300/60 text-center whitespace-nowrap';
     overlay.classList.remove('hidden', 'banner-pop');
     void overlay.offsetWidth; // trigger reflow
     overlay.classList.add('banner-pop');
@@ -78,6 +78,7 @@ export function createUI(scheduler, doc = document) {
       bid = 8,
       isCleanSweepBid = false,
       endedHidden = false,
+      endedImpossible = false,
       scoreDelta = 8,
       matchScore = [0, 0],
       targetScore = DEFAULT_TARGET_SCORE,
@@ -98,6 +99,10 @@ export function createUI(scheduler, doc = document) {
       titleEl.textContent = matchWinner === 0 ? 'You Win the Match!' : 'Opponents Win!';
     } else if (endedHidden) {
       badgeEl.textContent = 'Trump Stayed Hidden';
+      badgeEl.classList.remove('hidden');
+      titleEl.textContent = winnerTeam === 0 ? `You Win Round ${round}` : `Opponents Win Round ${round}`;
+    } else if (endedImpossible) {
+      badgeEl.textContent = 'Call Unreachable';
       badgeEl.classList.remove('hidden');
       titleEl.textContent = winnerTeam === 0 ? `You Win Round ${round}` : `Opponents Win Round ${round}`;
     } else if (isCleanSweepBid && scoreDelta > 0) {

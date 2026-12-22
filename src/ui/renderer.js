@@ -6,10 +6,10 @@ import {
   SUIT_NAME,
   SUIT_SYMBOL,
   cardText
-} from '../engine/constants.js?v=mxyd7761';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxyd7761';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxyd7761';
-import { createCardHTML, renderPlayerHand } from './cards.js?v=mxyd7761';
+} from '../engine/constants.js?v=mxydro43';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxydro43';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxydro43';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=mxydro43';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');
@@ -68,13 +68,13 @@ function renderOverlayPanels(state, doc) {
       if (isMyBidTurn) {
         titleEl.textContent = 'Call Tricks';
         subEl.textContent = state.bidding.highBidder === null
-          ? `Min ${MIN_BID} · High caller hides Trump`
+          ? `Min ${MIN_BID} · All pass = forced 8`
           : `Current: ${state.bidding.highBid} (${PLAYER_SHORT[state.bidding.highBidder]}) · Raise to ${minBid}+ or Pass`;
       } else {
         const activeBidder = state.bidding.currentBidder;
         titleEl.textContent = `${PLAYER_SHORT[activeBidder]} is calling...`;
         subEl.textContent = state.bidding.highBidder === null
-          ? `Min call is ${MIN_BID}`
+          ? `Min ${MIN_BID} · All pass = forced 8`
           : `High call: ${state.bidding.highBid} (${PLAYER_SHORT[state.bidding.highBidder]})`;
       }
 

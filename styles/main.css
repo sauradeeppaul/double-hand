@@ -1,9 +1,9 @@
 :root {
-  --felt-center: #16653e;
-  --felt-mid: #0e472b;
-  --felt-edge: #062114;
-  --gold: #e5c158;
-  --gold-soft: rgba(229, 193, 88, 0.25);
+  --felt-center: #145235;
+  --felt-mid: #0f4029;
+  --felt-edge: #0a2d1d;
+  --gold: #d9b85b;
+  --gold-soft: rgba(217, 184, 91, 0.2);
 
   /* Hand card dimensions (Phone Portrait default) */
   --hand-card-w: 58px;
@@ -68,7 +68,8 @@
 
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background: radial-gradient(circle at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 52%, var(--felt-edge) 100%);
+  background-color: var(--felt-mid);
+  background-image: radial-gradient(circle at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 60%, var(--felt-edge) 100%);
   color: #f8fafc;
   min-height: 100dvh;
   overflow-x: hidden;
@@ -83,9 +84,10 @@ body {
 
 /* Subtle felt texture overlay */
 .felt-surface {
+  background-color: var(--felt-mid);
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
-    radial-gradient(circle at 50% 45%, rgba(22, 101, 62, 0.5) 0%, rgba(6, 33, 20, 0.9) 100%);
+    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0),
+    radial-gradient(circle at 50% 45%, rgba(20, 82, 53, 0.35) 0%, rgba(10, 45, 29, 0.72) 100%);
   background-size: 16px 16px, 100% 100%;
 }
 
@@ -213,9 +215,9 @@ body {
   row-gap: 4px;
   padding: 10px 12px;
   border-radius: 28px;
-  border: 1.5px solid rgba(251, 191, 36, 0.2);
-  background: rgba(2, 44, 34, 0.3);
-  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(251, 191, 36, 0.14);
+  background: rgba(2, 44, 34, 0.24);
+  box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.2);
   align-items: center;
   justify-items: center;
   transition: opacity 0.2s ease;
@@ -245,7 +247,7 @@ body {
   width: var(--arena-card-w);
   height: var(--arena-card-h);
   border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -266,9 +268,9 @@ body {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: rgba(251, 191, 36, 0.45);
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(251, 191, 36, 0.16);
+  color: rgba(251, 191, 36, 0.38);
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.12);
   pointer-events: none;
 }
 
@@ -283,10 +285,10 @@ body {
   gap: 10px;
   padding: 5px 12px;
   border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.38);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
   width: fit-content;
   min-width: 120px;
   max-width: 390px;
@@ -340,9 +342,9 @@ body {
   width: var(--hand-card-w);
   height: var(--hand-card-h);
   border-radius: 9px;
-  background: linear-gradient(160deg, #ffffff 0%, #f8fafc 75%, #eef2f6 100%);
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  border: 1.5px solid #cbd5e1;
+  background: linear-gradient(160deg, #fcfcfd 0%, #f5f7fa 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  border: 1px solid #cbd5e1;
   transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
   display: flex;
   flex-direction: column;
@@ -366,8 +368,8 @@ body {
 }
 
 .playing-card.trump-card {
-  border: 2px solid #eab308;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(234, 179, 8, 0.35);
+  border: 1.5px solid #d4a63f;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(212, 166, 63, 0.2);
 }
 
 .playing-card.playable {
@@ -377,7 +379,7 @@ body {
 @media (hover: hover) and (pointer: fine) {
   .playing-card.playable:hover {
     transform: translateY(-16px) scale(1.04);
-    box-shadow: 0 16px 24px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(229, 193, 88, 0.8);
+    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.36), 0 0 0 1.5px rgba(217, 184, 91, 0.65);
     z-index: 40 !important;
   }
 }
@@ -385,7 +387,7 @@ body {
 @media (hover: none) {
   .playing-card.playable {
     transform: translateY(-4px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.48), 0 0 0 1.5px rgba(229, 193, 88, 0.45);
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(217, 184, 91, 0.32);
   }
 }
 
@@ -401,10 +403,10 @@ body {
 
 .playing-card.hinted {
   transform: translateY(-12px) scale(1.05) !important;
-  border: 2.5px solid #38bdf8 !important;
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 14px 24px rgba(0, 0, 0, 0.6) !important;
+  border: 2px solid #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.48), 0 10px 18px rgba(0, 0, 0, 0.38) !important;
   z-index: 45 !important;
-  animation: hintPulse 1.3s infinite ease-in-out;
+  animation: hintPulse 1.6s infinite ease-in-out;
 }
 
 @media (min-width: 768px) {
@@ -414,8 +416,8 @@ body {
 }
 
 @keyframes hintPulse {
-  0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.7), 0 14px 24px rgba(0, 0, 0, 0.55); }
-  50% { box-shadow: 0 0 28px rgba(56, 189, 248, 1), 0 16px 26px rgba(0, 0, 0, 0.65); }
+  0%, 100% { box-shadow: 0 0 8px rgba(56, 189, 248, 0.38), 0 10px 18px rgba(0, 0, 0, 0.36); }
+  50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.62), 0 12px 20px rgba(0, 0, 0, 0.42); }
 }
 
 /* Player Hand: 2 tucked rows on portrait phone (0 scroll), 1 seamless row on desktop */

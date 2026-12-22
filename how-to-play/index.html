@@ -137,7 +137,7 @@
             "name": "How is Double Hand different from Court Piece?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Both are 4-player partnership trick-taking games that use the term Rang for trump, but this Double Hand ruleset uses a 5+4+4 deal, point calling (8–13), a physically hidden trump card, no sweeps before reveal, a 13 Clean Sweep override, and a 42-point match target."
+              "text": "Both are 4-player partnership trick-taking games that use the term Rang for trump, but this Double Hand ruleset uses a 5+4+4 deal, point calling (9–13, all pass = forced 8), a physically hidden trump card, no sweeps before reveal, a 13 Clean Sweep override, and a 42-point match target."
             }
           }
         ]
@@ -148,13 +148,13 @@
 
   <style>
     :root {
-      --felt-center: #16653e;
-      --felt-mid: #0e472b;
-      --felt-edge: #062114;
+      --felt-center: #145235;
+      --felt-mid: #0f4029;
+      --felt-edge: #0a2d1d;
       --gold: #fcd34d;
       --gold-strong: #f59e0b;
-      --panel: rgba(0, 0, 0, 0.36);
-      --panel-border: rgba(251, 191, 36, 0.28);
+      --panel: rgba(0, 0, 0, 0.34);
+      --panel-border: rgba(251, 191, 36, 0.22);
       --text: #ecfdf5;
       --muted: #a7f3d0;
     }
@@ -413,7 +413,7 @@
         <div class="toc-title">On This Page</div>
         <ol>
           <li><a href="#setup">Setup &amp; Partnerships</a></li>
-          <li><a href="#calling">Point Calling (8–13) &amp; Split Deal</a></li>
+          <li><a href="#calling">Point Calling (9–13) &amp; Split Deal</a></li>
           <li><a href="#hidden-trump">Hidden Trump (Rang) &amp; Open Trump</a></li>
           <li><a href="#double-hand-rule">The Double Hand Sweep Rule</a></li>
           <li><a href="#scoring">Scoring &amp; Match Target</a></li>
@@ -434,12 +434,12 @@
     </section>
 
     <section id="calling">
-      <h2>2. Point Calling (8–13) &amp; 5 + 4 + 4 Deal</h2>
+      <h2>2. Point Calling (9–13) &amp; 5 + 4 + 4 Deal</h2>
       <p>Each round uses a <strong>5 + 4 + 4 split deal</strong> so players commit to a contract before seeing their entire hand:</p>
       <ol>
         <li><strong>First 5 cards dealt:</strong> Everyone evaluates their opening 5 cards.</li>
-        <li><strong>Auction (8 to 13):</strong> Starting with the player next to the Dealer, players either call how many tricks (<strong>8–13</strong>) their team will capture, or <strong>Pass</strong>. Each new call must beat the previous high call.</li>
-        <li><strong>If everyone passes:</strong> The first bidder is assigned the minimum call of <strong>8</strong>.</li>
+        <li><strong>Auction (9 to 13):</strong> Starting with the player next to the Dealer, players either call how many tricks (<strong>9–13</strong>) their team will capture, or <strong>Pass</strong>. Each new call must beat the previous high call.</li>
+        <li><strong>If everyone passes:</strong> The first bidder is assigned a forced call of <strong>8</strong>.</li>
         <li><strong>Hide 1 Trump card:</strong> The auction winner (the <strong>Trump Caller</strong>) physically sets aside <strong>1 card face-down</strong> from their 5 cards as the Hidden Trump (<em>Rang</em>). They play with <strong>12 cards</strong> until Trump is revealed.</li>
         <li><strong>Two more batches of 4 cards dealt:</strong> Everyone else holds 13 playable cards while the Caller holds 12 playable cards + 1 hidden card.</li>
         <li><strong>13 Clean Sweep override:</strong> If the auction ended below 13, any player may override the round with a <strong>13 Clean Sweep</strong> call (±26 points), returning the previous Caller's hidden card, and hide their own Trump card.</li>
@@ -479,7 +479,7 @@
 
     <section id="scoring">
       <h2>5. Scoring &amp; Match Target</h2>
-      <p>Only the <strong>calling team</strong> scores points at the end of a round; the defending team always scores <strong>0</strong>.</p>
+      <p>Only the <strong>calling team</strong> scores points at the end of a round; the defending team always scores <strong>0</strong>. If defenders capture enough tricks to make the call mathematically impossible (for example, 5 tricks against a call of 9), the round ends immediately and the calling team loses their call.</p>
       <table>
         <thead>
           <tr>
@@ -490,7 +490,7 @@
         </thead>
         <tbody>
           <tr>
-            <td>Standard auction call (8–12)</td>
+            <td>Forced all-pass (8) or auction call (9–12)</td>
             <td><strong>+call</strong> (e.g., +9)</td>
             <td><strong>−call</strong> (e.g., −9)</td>
           </tr>
@@ -555,7 +555,7 @@
 
       <div class="faq-item">
         <h3>How is Double Hand different from Court Piece?</h3>
-        <p>Both are 4-player partnership trick-taking games that use the term Rang for trump, but this Double Hand ruleset uses a 5+4+4 deal, point calling (8–13), a physically hidden trump card, no sweeps before reveal, a 13 Clean Sweep override, and a 42-point match target.</p>
+        <p>Both are 4-player partnership trick-taking games that use the term Rang for trump, but this Double Hand ruleset uses a 5+4+4 deal, point calling (9–13, all pass = forced 8), a physically hidden trump card, no sweeps before reveal, a 13 Clean Sweep override, and a 42-point match target.</p>
       </div>
     </section>
 

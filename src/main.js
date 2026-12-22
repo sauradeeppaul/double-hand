@@ -1,9 +1,9 @@
-import { TARGET_SCORE_OPTIONS } from './engine/constants.js?v=mxyd7761';
-import { createSettings, createState } from './engine/state.js?v=mxyd7761';
-import { createScheduler } from './game/scheduler.js?v=mxyd7761';
-import { createGameController } from './game/controller.js?v=mxyd7761';
-import { createUI } from './ui/feedback.js?v=mxyd7761';
-import { bindUIEvents } from './ui/events.js?v=mxyd7761';
+import { TARGET_SCORE_OPTIONS } from './engine/constants.js?v=mxydro43';
+import { createSettings, createState } from './engine/state.js?v=mxydro43';
+import { createScheduler } from './game/scheduler.js?v=mxydro43';
+import { createGameController } from './game/controller.js?v=mxydro43';
+import { createUI } from './ui/feedback.js?v=mxydro43';
+import { bindUIEvents } from './ui/events.js?v=mxydro43';
 
 const STORAGE_KEY = 'doubleHandOptions_v3';
 

@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxyd7761';
+import { DEFAULT_TARGET_SCORE, FORCED_BID } from './constants.js?v=mxydro43';
 
 export function createSettings() {
   return {
@@ -38,7 +38,7 @@ export function createAuctionState(firstBidder = 0) {
     highBid: 0,
     highBidder: null,
     passed: new Set(),
-    bids: [null, null, null, null] // null | 'pass' | 8..13
+    bids: [null, null, null, null] // null | 'pass' | 8 (forced) | 9..13
   };
 }
 
@@ -49,7 +49,7 @@ export function createState() {
     firstBidder: 0,
     trumpCaller: 0,
     callingTeam: 0,
-    bid: MIN_BID,
+    bid: FORCED_BID,
     cleanSweepCalled: false, // true only for the post-deal 13 Clean Sweep override (+/-26)
     bidding: createAuctionState(0),
     roundDirection: 'ccw', // Locked per round so mid-round direction toggles never break turn order
@@ -60,6 +60,7 @@ export function createState() {
     mustPlayTrumpPlayer: null,
     lastLedSuit: null,
     endedHidden: false,
+    endedImpossible: false,
     deck: [],
     hands: [[], [], [], []],
     playedBySuit: createEmptyPlayedBySuit(),
@@ -101,7 +102,7 @@ export function resetRoundState(state, settings, firstBidder, deck) {
   state.firstBidder = firstBidder;
   state.trumpCaller = firstBidder;
   state.callingTeam = (firstBidder === 0 || firstBidder === 2) ? 0 : 1;
-  state.bid = MIN_BID;
+  state.bid = FORCED_BID;
   state.cleanSweepCalled = false;
   state.bidding = createAuctionState(firstBidder);
   state.trump = null;
@@ -111,6 +112,7 @@ export function resetRoundState(state, settings, firstBidder, deck) {
   state.mustPlayTrumpPlayer = null;
   state.lastLedSuit = null;
   state.endedHidden = false;
+  state.endedImpossible = false;
   state.deck = deck;
   state.hands = [[], [], [], []];
   state.playedBySuit = createEmptyPlayedBySuit();

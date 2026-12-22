@@ -43,7 +43,8 @@ export const RANK_LABEL = {
   2: '2'
 };
 
-export const MIN_BID = 8;
+export const FORCED_BID = 8;
+export const MIN_BID = 9;
 export const MAX_BID = 13;
 export const CLEAN_SWEEP_POINTS = 26;
 export const DEFAULT_TARGET_SCORE = 42;

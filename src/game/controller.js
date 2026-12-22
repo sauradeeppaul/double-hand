@@ -11,14 +11,14 @@ import {
   playerPossessive,
   playerVerb,
   teamVerb
-} from '../engine/constants.js?v=mxyd7761';
+} from '../engine/constants.js?v=mxydro43';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=mxyd7761';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxyd7761';
+} from '../engine/deck.js?v=mxydro43';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxydro43';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -31,10 +31,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=mxyd7761';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxyd7761';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxyd7761';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxyd7761';
+} from '../engine/rules.js?v=mxydro43';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxydro43';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxydro43';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxydro43';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -93,7 +93,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
   }
 
   // ===========================================================================
-  // PHASE 1: 5-CARD POINT CALLING (8..13)
+  // PHASE 1: 5-CARD POINT CALLING (9..13, ALL PASS = FORCED 8)
   // ===========================================================================
   async function advanceAuctionTurn(token = scheduler.getToken()) {
     if (state.phase !== 'bidding' || !scheduler.isCurrent(token)) return;
@@ -105,7 +105,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       state.busy = false;
       ui.renderAll(state, settings);
       ui.setCoach(state.bidding.highBid === 0
-        ? 'Your call (8+ or Pass).'
+        ? 'Your call (9+ or Pass).'
         : `Raise to ${getMinNextBid(state)}+ or Pass.`);
       return;
     }
@@ -455,7 +455,15 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     } else if (outcome.type === 'aceBlocked') {
       ui.setCoach(`Ace Block: ${winnerLabel} won with ${cardText(winCard)}. Pile stays until a non-Ace win.`);
     } else if (outcome.type === 'doubleHand') {
-      const { swept } = outcome;
+      const { swept, callImpossible } = outcome;
+      if (callImpossible) {
+        const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
+        ui.showBanner(`CALL BROKEN! ${TEAM_NAMES[winTeam].toUpperCase()} ${teamVerb(winTeam, 'WINS', 'WIN')}!`, winTeam === 0);
+        ui.setCoach(`${winnerLabel} swept ${swept}. ${TEAM_NAMES[callerTeam]} can no longer reach ${state.bid}.`);
+        if (!(await scheduler.wait(2100, token))) return;
+        finishRound();
+        return;
+      }
       ui.showBanner(`DOUBLE HAND! ${PLAYER_SHORT[winner]} swept ${swept}!`, winTeam === 0);
       ui.setCoach(`${winnerLabel} swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}.`);
       if (!(await scheduler.wait(1900, token))) return;

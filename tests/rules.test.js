@@ -13,6 +13,7 @@ import {
   getKnownTrump,
   getLegalCards,
   getMinNextBid,
+  isCallImpossible,
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
@@ -41,32 +42,32 @@ function createMockUI() {
   };
 }
 
-test('point-calling auction enforces min 8, sequential raises, pass lockout, and all-pass fallback', () => {
+test('point-calling auction enforces min 9, sequential raises, pass lockout, and forced-8 all-pass fallback', () => {
   const state = createState();
   const settings = createSettings();
   resetRoundState(state, settings, 0, createDeck());
   state.phase = 'bidding';
 
-  // Reject bid below 8 or out of turn
-  assert.equal(applyAuctionAction(state, 1, { type: 'bid', amount: 8 }).ok, false);
-  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 7 }).ok, false);
+  // Reject bid below 9 (including voluntary 8) or out of turn
+  assert.equal(applyAuctionAction(state, 1, { type: 'bid', amount: 9 }).ok, false);
+  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 8 }).ok, false);
 
-  // South calls 8, East passes, North raises to 9, West passes, South passes -> North wins at 9
-  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 8 }).nextBidder, 1);
-  assert.equal(getMinNextBid(state), 9);
+  // South calls 9, East passes, North raises to 10, West passes, South passes -> North wins at 10
+  assert.equal(applyAuctionAction(state, 0, { type: 'bid', amount: 9 }).nextBidder, 1);
+  assert.equal(getMinNextBid(state), 10);
   assert.equal(applyAuctionAction(state, 1, { type: 'pass' }).nextBidder, 2);
-  assert.equal(applyAuctionAction(state, 2, { type: 'bid', amount: 9 }).nextBidder, 3);
+  assert.equal(applyAuctionAction(state, 2, { type: 'bid', amount: 10 }).nextBidder, 3);
   assert.equal(applyAuctionAction(state, 3, { type: 'pass' }).nextBidder, 0); // skips passed East (1) back to South (0)
 
   const doneRes = applyAuctionAction(state, 0, { type: 'pass' });
   assert.equal(doneRes.ok, true);
   assert.equal(doneRes.done, true);
   assert.equal(doneRes.winner, 2);
-  assert.equal(doneRes.bid, 9);
+  assert.equal(doneRes.bid, 10);
   assert.equal(state.trumpCaller, 2);
   assert.equal(state.callingTeam, 0);
 
-  // All 4 players pass -> firstBidder (next to Dealer) is forced onto minimum call 8
+  // All 4 players pass -> firstBidder (next to Dealer) is forced onto call 8
   resetRoundState(state, settings, 1, createDeck());
   state.phase = 'bidding';
   assert.equal(applyAuctionAction(state, 1, { type: 'pass' }).done, false);
@@ -445,3 +446,48 @@ test('hidden trump rules: no sweep before reveal, Trick 12 auto-win, Clean Sweep
   assert.equal(summary.targetScore, 42);
   assert.equal(summary.hiddenTrumpCard.id, 'clubs-3');
 });
+
+test('round ends early with callImpossible when defenders capture enough tricks to break the call', () => {
+  const settings = createSettings();
+  const state = createState();
+  state.trumpCaller = 0;
+  state.callingTeam = 0;
+  state.bid = 9;
+  state.trump = 'spades';
+  state.trumpRevealed = true;
+  state.tricksPlayed = 4;
+  state.unclaimedPile = 4;
+  state.teamTricks = [0, 0];
+  state.streakPlayer = 1;
+  state.streakCount = 1;
+  state.currentTrick = [
+    { player: 1, card: C('hearts', 14), trumpActive: true },
+    { player: 2, card: C('hearts', 2), trumpActive: true },
+    { player: 3, card: C('hearts', 3), trumpActive: true },
+    { player: 0, card: C('hearts', 4), trumpActive: true }
+  ];
+
+  // Not impossible before the sweep
+  assert.equal(isCallImpossible(state), false);
+
+  // Defenders sweep 5 tricks against a call of 9 (caller max possible is 8 < 9)
+  const out = resolveTrickOutcome(state, settings);
+  assert.equal(out.type, 'doubleHand');
+  assert.equal(out.callImpossible, true);
+  assert.equal(state.endedImpossible, true);
+  assert.equal(isCallImpossible(state), true);
+
+  const summary = finishRoundState(state, settings);
+  assert.equal(summary.endedImpossible, true);
+  assert.equal(summary.bidMade, false);
+  assert.equal(summary.scoreDelta, -9);
+  assert.equal(summary.winnerTeam, 1);
+
+  // Forced 8 allows defenders up to 5 tricks (8+5=13), becomes impossible at 6
+  state.bid = 8;
+  state.teamTricks = [0, 5];
+  assert.equal(isCallImpossible(state), false);
+  state.teamTricks = [0, 6];
+  assert.equal(isCallImpossible(state), true);
+});
+

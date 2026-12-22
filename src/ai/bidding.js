@@ -5,9 +5,9 @@ import {
   SUITS,
   SUIT_NAME,
   SUIT_SYMBOL
-} from '../engine/constants.js?v=mxyd7761';
-import { getMinNextBid, getTeam } from '../engine/rules.js?v=mxyd7761';
-import { chooseAITrump } from './trump.js?v=mxyd7761';
+} from '../engine/constants.js?v=mxydro43';
+import { getMinNextBid, getTeam } from '../engine/rules.js?v=mxydro43';
+import { chooseAITrump } from './trump.js?v=mxydro43';
 
 export function evaluateFiveCardBidStrength(hand5, settings = {}) {
   const bestSuit = chooseAITrump(hand5, settings);
@@ -92,8 +92,8 @@ export function chooseAIBid(state, settings, playerIdx) {
     };
   }
 
-  // Opening bidder slightly nudges an almost-8 hand when nobody has bid yet
-  if (auction.highBid === 0 && estimatedTricks >= 7.75) {
+  // Opening bidder slightly nudges an almost-9 hand when nobody has bid yet
+  if (auction.highBid === 0 && estimatedTricks >= 8.75) {
     return {
       type: 'bid',
       amount: MIN_BID,
