@@ -1,4 +1,4 @@
-import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybxe75';
+import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyd7761';
 import {
   canOpenTrump,
   evaluateTrickWinner,
@@ -6,7 +6,7 @@ import {
   getLegalCards,
   getTeam,
   wouldTriggerAceBlock
-} from '../engine/rules.js?v=mxybxe75';
+} from '../engine/rules.js?v=mxyd7761';
 import {
   getRemainingPlayersAfter,
   hasKnownCutThreat,
@@ -14,13 +14,13 @@ import {
   isPartnerSignaledVoid,
   isSafeAgainstOpponents,
   remainingUnseenInSuit
-} from './tracker.js?v=mxybxe75';
+} from './tracker.js?v=mxyd7761';
 import {
   pickBestDiscard,
   pickBestLowLead,
   pickBestStreakLead,
   pickHighLowSignalCard
-} from './heuristics.js?v=mxybxe75';
+} from './heuristics.js?v=mxyd7761';
 
 export function decideOpenTrump(state, settings, playerIdx) {
   if (!canOpenTrump(state, playerIdx)) {

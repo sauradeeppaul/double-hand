@@ -1,9 +1,5 @@
 export function bindUIEvents({ controller, ui }, doc = document) {
   doc.getElementById('btn-coach').addEventListener('click', () => controller.toggleCoachMode(true));
-  const hideCoachBtn = doc.getElementById('btn-coach-hide');
-  if (hideCoachBtn) {
-    hideCoachBtn.addEventListener('click', () => controller.setCoachMode(false, true));
-  }
 
   doc.getElementById('btn-hint').addEventListener('click', () => controller.requestHint());
   doc.getElementById('btn-rules').addEventListener('click', () => ui.openModal('modal-rules'));

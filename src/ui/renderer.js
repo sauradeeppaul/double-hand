@@ -2,16 +2,14 @@ import {
   DEFAULT_TARGET_SCORE,
   MAX_BID,
   MIN_BID,
-  PLAYER_NAMES,
   PLAYER_SHORT,
   SUIT_NAME,
   SUIT_SYMBOL,
-  cardText,
-  playerVerb
-} from '../engine/constants.js?v=mxybxe75';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxybxe75';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxybxe75';
-import { createCardHTML, renderPlayerHand } from './cards.js?v=mxybxe75';
+  cardText
+} from '../engine/constants.js?v=mxyd7761';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxyd7761';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxyd7761';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=mxyd7761';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');
@@ -68,16 +66,16 @@ function renderOverlayPanels(state, doc) {
       const subEl = doc.getElementById('bid-panel-subtitle');
 
       if (isMyBidTurn) {
-        titleEl.textContent = 'Call Your Points (Tricks)';
+        titleEl.textContent = 'Call Tricks';
         subEl.textContent = state.bidding.highBidder === null
-          ? `Minimum call is ${MIN_BID} tricks. High caller places Hidden Trump (Rang).`
-          : `Current call: ${state.bidding.highBid} by ${PLAYER_SHORT[state.bidding.highBidder]}. Raise to ${minBid}+ or Pass.`;
+          ? `Min ${MIN_BID} · High caller hides Trump`
+          : `Current: ${state.bidding.highBid} (${PLAYER_SHORT[state.bidding.highBidder]}) · Raise to ${minBid}+ or Pass`;
       } else {
         const activeBidder = state.bidding.currentBidder;
-        titleEl.textContent = `${PLAYER_NAMES[activeBidder]} is calling...`;
+        titleEl.textContent = `${PLAYER_SHORT[activeBidder]} is calling...`;
         subEl.textContent = state.bidding.highBidder === null
-          ? `Opening call starts at ${MIN_BID} tricks.`
-          : `Current high call: ${state.bidding.highBid} by ${PLAYER_SHORT[state.bidding.highBidder]}.`;
+          ? `Min call is ${MIN_BID}`
+          : `High call: ${state.bidding.highBid} (${PLAYER_SHORT[state.bidding.highBidder]})`;
       }
 
       for (let p = 0; p < 4; p++) {
@@ -88,12 +86,12 @@ function renderOverlayPanels(state, doc) {
         const isCurrent = state.bidding.currentBidder === p;
         chip.textContent = `${PLAYER_SHORT[p]}: ${statusText}`;
         chip.className = isCurrent
-          ? 'px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-400 text-emerald-950 shadow'
+          ? 'font-bold text-amber-300 underline underline-offset-2'
           : val === 'pass'
-            ? 'px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium bg-white/5 text-white/45 border border-white/10'
+            ? 'text-white/35 line-through'
             : val !== null
-              ? 'px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-800/90 text-amber-200 border border-amber-400/40'
-              : 'px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium bg-black/35 text-emerald-100/75 border border-white/10';
+              ? 'font-bold text-emerald-200'
+              : 'text-emerald-100/60';
       }
 
       for (const btn of doc.querySelectorAll('[data-bid-amount]')) {
@@ -117,14 +115,14 @@ function renderOverlayPanels(state, doc) {
       const sub = doc.getElementById('trump-selector-subtitle');
       if (sub) {
         sub.textContent = state.phase === 'chooseTrump13'
-          ? '13 Clean Sweep override (±26 pts)! Tap any card in your hand below to hide it face-down as Trump (Rang).'
-          : `You won the call at ${state.bid} tricks! Tap any card in your 5-card hand below to hide it face-down as Trump (Rang).`;
+          ? '13 Clean Sweep (±26): tap a card below to hide.'
+          : `You called ${state.bid}: tap a card below to hide (play 12 until open).`;
       }
       const recBtn = doc.getElementById('btn-hide-recommended');
       if (recBtn) {
         const recCard = chooseAITrumpCard(state.hands[0]);
         if (recCard) {
-          recBtn.textContent = `Hide Recommended: ${cardText(recCard)} (${SUIT_NAME[recCard.suit]})`;
+          recBtn.textContent = `Hide ${cardText(recCard)} (Recommended)`;
           recBtn.classList.remove('hidden');
         } else {
           recBtn.classList.add('hidden');
@@ -141,7 +139,7 @@ function renderOverlayPanels(state, doc) {
     if (showSlam) {
       const desc = doc.getElementById('slam-panel-desc');
       if (desc) {
-        desc.textContent = `${PLAYER_SHORT[state.trumpCaller]} called ${state.bid} tricks and placed Hidden Trump. Start play, or declare a 13-trick Clean Sweep (±26 pts) and place Trump yourself?`;
+        desc.textContent = `Keep ${state.bid} (${PLAYER_SHORT[state.trumpCaller]}), or override for ±26 pts.`;
       }
     }
   }
@@ -156,12 +154,19 @@ function renderOverlayPanels(state, doc) {
 
 export function renderAll(state, settings, doc = document) {
   const targetScore = settings.targetScore || DEFAULT_TARGET_SCORE;
+  const isPlayingPhase = state.phase === 'playing' || state.phase === 'trickEnd' || state.phase === 'roundEnd';
 
   // HUD
   doc.getElementById('hud-round').textContent = `R${state.round}`;
-  doc.getElementById('hud-direction').textContent = state.roundDirection === 'ccw' ? 'CCW ↺' : 'CW ↻';
+  const dirEl = doc.getElementById('hud-direction');
+  if (dirEl) dirEl.textContent = state.roundDirection === 'ccw' ? 'CCW ↺' : 'CW ↻';
   const arenaMark = doc.getElementById('arena-direction-emblem');
   if (arenaMark) arenaMark.textContent = state.roundDirection === 'ccw' ? '↺' : '↻';
+
+  const arenaEl = doc.getElementById('trick-arena');
+  if (arenaEl) arenaEl.classList.toggle('arena-preplay', !isPlayingPhase);
+  const stageEl = doc.querySelector('.table-stage');
+  if (stageEl) stageEl.classList.toggle('stage-preplay', !isPlayingPhase);
 
   renderTrumpHud(state, doc);
   renderCallHud(state, doc);
@@ -194,10 +199,9 @@ export function renderAll(state, settings, doc = document) {
     badge.classList.toggle('bg-amber-500/20', isActiveActor);
 
     const hasHiddenCard = !state.trumpRevealed && state.hiddenTrumpCard && p === state.trumpCaller;
-    const countLabel = hasHiddenCard ? `${state.hands[p].length}+1` : `${state.hands[p].length}`;
-    doc.getElementById(`cards-count-${p}`).textContent = p === 0 || p === 2
-      ? countLabel
-      : `${countLabel} cards`;
+    doc.getElementById(`cards-count-${p}`).textContent = hasHiddenCard
+      ? `${state.hands[p].length}+1`
+      : `${state.hands[p].length}`;
 
     const roleEl = doc.getElementById(`role-${p}`);
     if (state.phase === 'bidding') {
@@ -215,10 +219,10 @@ export function renderAll(state, settings, doc = document) {
         roleEl.classList.add('hidden');
       }
     } else if (p === state.trumpCaller && p === state.dealer) {
-      roleEl.textContent = `Dealer • Caller (${state.bid})`;
+      roleEl.textContent = 'Dealer · Caller';
       roleEl.classList.remove('hidden');
     } else if (p === state.trumpCaller) {
-      roleEl.textContent = `Caller (${state.bid})`;
+      roleEl.textContent = 'Caller';
       roleEl.classList.remove('hidden');
     } else if (p === state.dealer) {
       roleEl.textContent = 'Dealer';
@@ -230,9 +234,9 @@ export function renderAll(state, settings, doc = document) {
     const streakEl = doc.getElementById(`streak-${p}`);
     if (state.streakPlayer === p) {
       if (!state.trumpRevealed) {
-        streakEl.textContent = `🔒 ${state.streakCount} (Hid)`;
+        streakEl.textContent = `🔒 ${state.streakCount}`;
       } else if (state.aceBlocked && settings.noAcePickup) {
-        streakEl.textContent = `🔥 ${state.streakCount} (A-Blk)`;
+        streakEl.textContent = `🔥 ${state.streakCount} · A-Blk`;
       } else {
         streakEl.textContent = `🔥 ${state.streakCount}/2`;
       }
@@ -241,13 +245,6 @@ export function renderAll(state, settings, doc = document) {
       streakEl.classList.add('hidden');
     }
   }
-
-  // When the Open Trump action is visible it already signals South's turn, so drop the
-  // redundant "Your Turn!" label to keep the badge + button on a single row on narrow phones.
-  doc.getElementById('turn-indicator').classList.toggle(
-    'hidden',
-    !(state.phase === 'playing' && state.currentTurn === 0 && !state.busy) || canOpenTrump(state, 0)
-  );
 
   // Center Slots: only display active trump star when trump is revealed AND that card acts as trump
   const ledSuit = state.currentTrick[0]?.card.suit || null;
@@ -267,37 +264,39 @@ export function renderAll(state, settings, doc = document) {
     slot.innerHTML = createCardHTML(play.card, cardActsAsTrump ? state.trump : null, 'card-drop');
   }
 
-  // Unclaimed Pile Widget
+  // Compact Pile Widget (hidden during pre-play, subtle when empty, informative when active)
+  const pileWidget = doc.getElementById('pile-widget');
+  if (pileWidget) {
+    pileWidget.classList.toggle('hidden', !isPlayingPhase);
+    pileWidget.classList.toggle('pile-empty', state.unclaimedPile === 0);
+  }
   doc.getElementById('pile-count').textContent = state.unclaimedPile;
   const stackVisual = doc.getElementById('pile-stack-visual');
   if (state.unclaimedPile === 0) {
-    stackVisual.innerHTML = '<span class="text-xs text-white/40 italic">Empty</span>';
+    stackVisual.innerHTML = '';
   } else {
-    const count = Math.min(state.unclaimedPile, 6);
+    const count = Math.min(state.unclaimedPile, 5);
     let html = '<div class="flex items-center justify-center">';
     for (let i = 0; i < count; i++) {
-      html += `<div class="mini-card-back" style="margin-left:${i === 0 ? 0 : -14}px; transform: rotate(${(i - count / 2) * 5}deg)"></div>`;
+      html += `<div class="mini-card-back" style="margin-left:${i === 0 ? 0 : -11}px; transform: rotate(${(i - count / 2) * 5}deg)"></div>`;
     }
     html += '</div>';
     stackVisual.innerHTML = html;
   }
 
   const streakInfo = doc.getElementById('pile-streak-info');
-  if (state.streakPlayer !== null) {
-    const needsWord = playerVerb(state.streakPlayer, 'Need', 'Needs');
+  if (state.unclaimedPile === 0 && state.streakPlayer === null) {
+    streakInfo.textContent = '';
+  } else if (state.streakPlayer !== null) {
     if (!state.trumpRevealed) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔒 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount})</span>: Open Rang to sweep!`;
+      streakInfo.textContent = `🔒 ${PLAYER_SHORT[state.streakPlayer]} · Hidden`;
     } else if (state.aceBlocked && settings.noAcePickup) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}•A-Blk)</span>: ${needsWord} non-Ace!`;
-    } else if (settings.noAcePickup && state.tricksPlayed < 12) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span>: ${needsWord} non-Ace!`;
+      streakInfo.textContent = `🔥 ${PLAYER_SHORT[state.streakPlayer]} · No-Ace`;
     } else {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span>: ${needsWord} 1 more!`;
+      streakInfo.textContent = `🔥 ${PLAYER_SHORT[state.streakPlayer]} ${state.streakCount}/2`;
     }
-  } else if (!state.trumpRevealed && state.trump) {
-    streakInfo.textContent = '🔒 Hidden (no sweeps yet)';
   } else {
-    streakInfo.textContent = 'No active streak';
+    streakInfo.textContent = '';
   }
 
   renderOverlayPanels(state, doc);

@@ -1,13 +1,15 @@
-import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=mxybxe75';
-import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=mxybxe75';
-import { getLegalCards } from '../engine/rules.js?v=mxybxe75';
+import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=mxyd7761';
+import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=mxyd7761';
+import { getLegalCards } from '../engine/rules.js?v=mxyd7761';
 
 export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = '', trumpHidden = false) {
   const isTrump = Boolean(trumpSuit && card.suit === trumpSuit);
   const colorClass = SUIT_COLOR[card.suit];
   const rank = RANK_LABEL[card.rank];
   const sym = SUIT_SYMBOL[card.suit];
-  const badgeLabel = trumpHidden ? '🔒★' : '★';
+  const starClass = trumpHidden
+    ? 'bg-amber-300/65 text-emerald-950'
+    : 'bg-amber-400 text-emerald-950';
   return `
     <div class="playing-card ${isTrump ? 'trump-card' : ''} ${extraClasses}" ${extraAttrs}>
       <div class="flex items-start justify-between leading-none ${colorClass}">
@@ -15,7 +17,7 @@ export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = 
           <span class="font-extrabold text-xs sm:text-base tracking-tighter">${rank}</span>
           <span class="text-[11px] sm:text-sm -mt-0.5">${sym}</span>
         </div>
-        ${isTrump ? `<span class="text-[8px] sm:text-[9px] font-bold bg-amber-400 text-emerald-950 px-1 rounded shadow-sm leading-tight">${badgeLabel}</span>` : ''}
+        ${isTrump ? `<span class="text-[8px] sm:text-[9px] font-bold ${starClass} px-1 rounded leading-tight">★</span>` : ''}
       </div>
       <div class="text-center text-xl sm:text-3xl leading-none ${colorClass} opacity-90">${sym}</div>
       <div class="flex items-end justify-end leading-none ${colorClass} rotate-180">

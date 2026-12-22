@@ -1,7 +1,7 @@
-import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES, cardText, playerPossessive, teamVerb } from '../engine/constants.js?v=mxybxe75';
-import { getKnownTrump } from '../engine/rules.js?v=mxybxe75';
-import { renderAll } from './renderer.js?v=mxybxe75';
-import { renderPlayerHand } from './cards.js?v=mxybxe75';
+import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyd7761';
+import { getKnownTrump } from '../engine/rules.js?v=mxyd7761';
+import { renderAll } from './renderer.js?v=mxyd7761';
+import { renderPlayerHand } from './cards.js?v=mxyd7761';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {
@@ -45,10 +45,10 @@ export function createUI(scheduler, doc = document) {
     const bar = doc.getElementById('coach-bar');
     const optCheckbox = doc.getElementById('opt-coach-mode');
 
-    btn.innerHTML = `<span>🎓</span><span>Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
+    btn.innerHTML = `<span aria-hidden="true">🎓</span><span class="hidden lg:inline">Coach: ${enabled ? 'ON' : 'OFF'}</span>`;
     btn.className = enabled
-      ? 'px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-sky-500/25 text-sky-100 border border-sky-400/50 hover:bg-sky-500/35 transition flex items-center gap-1 whitespace-nowrap'
-      : 'px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white/10 text-slate-300 border border-white/15 hover:bg-white/20 transition flex items-center gap-1 whitespace-nowrap';
+      ? 'px-2 py-1 lg:px-2.5 lg:py-1 rounded-lg text-xs font-semibold bg-sky-500/25 text-sky-100 border border-sky-400/45 hover:bg-sky-500/35 transition flex items-center gap-1 whitespace-nowrap'
+      : 'px-2 py-1 lg:px-2.5 lg:py-1 rounded-lg text-xs font-semibold bg-white/10 text-slate-300 border border-white/15 hover:bg-white/20 transition flex items-center gap-1 whitespace-nowrap';
     btn.setAttribute('aria-pressed', String(Boolean(enabled)));
 
     bar.classList.toggle('hidden', !enabled);
@@ -66,7 +66,7 @@ export function createUI(scheduler, doc = document) {
   }
 
   function formatDelta(delta) {
-    return delta > 0 ? `+${delta} pts` : delta < 0 ? `${delta} pts` : '+0 pts';
+    return delta > 0 ? `+${delta}` : `${delta}`;
   }
 
   function renderRoundSummary(summary, round) {
@@ -78,7 +78,6 @@ export function createUI(scheduler, doc = document) {
       bid = 8,
       isCleanSweepBid = false,
       endedHidden = false,
-      bidMade = true,
       scoreDelta = 8,
       matchScore = [0, 0],
       targetScore = DEFAULT_TARGET_SCORE,
@@ -86,38 +85,37 @@ export function createUI(scheduler, doc = document) {
       winnerTeam = 0,
       trumpSuit = null,
       hiddenTrumpCard = null,
-      trumpWasRevealed = true,
-      dealerNote = ''
+      trumpWasRevealed = true
     } = summary;
 
     const badgeEl = doc.getElementById('round-end-badge');
     const titleEl = doc.getElementById('round-end-title');
-    const subEl = doc.getElementById('round-end-subtitle');
+    const metaEl = doc.getElementById('round-end-meta');
 
     if (matchWinner !== null) {
-      badgeEl.textContent = `🏆 MATCH TARGET (${targetScore} PTS) REACHED! 🏆`;
-      titleEl.textContent = matchWinner === 0 ? 'Your Team Wins the Match!' : 'Opponents Win the Match!';
+      badgeEl.textContent = `Match Complete · First to ${targetScore}`;
+      badgeEl.classList.remove('hidden');
+      titleEl.textContent = matchWinner === 0 ? 'You Win the Match!' : 'Opponents Win!';
     } else if (endedHidden) {
-      badgeEl.textContent = '🔒 TRUMP STAYED HIDDEN!';
-      titleEl.textContent = winnerTeam === 0 ? 'Your Team Wins the Round!' : 'Opponents Win the Round!';
-    } else if (isCleanSweepBid && bidMade) {
-      badgeEl.textContent = '🔥 13 CLEAN SWEEP (+26 PTS)! 🔥';
-      titleEl.textContent = winnerTeam === 0 ? 'Your Team Wins!' : 'Opponents Win!';
+      badgeEl.textContent = 'Trump Stayed Hidden';
+      badgeEl.classList.remove('hidden');
+      titleEl.textContent = winnerTeam === 0 ? `You Win Round ${round}` : `Opponents Win Round ${round}`;
+    } else if (isCleanSweepBid && scoreDelta > 0) {
+      badgeEl.textContent = '13 Clean Sweep';
+      badgeEl.classList.remove('hidden');
+      titleEl.textContent = winnerTeam === 0 ? `You Win Round ${round}` : `Opponents Win Round ${round}`;
     } else {
-      badgeEl.textContent = `Round ${round} Complete`;
-      titleEl.textContent = winnerTeam === 0 ? 'Your Team Wins the Round!' : 'Opponents Win the Round!';
+      badgeEl.classList.add('hidden');
+      titleEl.textContent = winnerTeam === 0 ? `You Win Round ${round}` : `Opponents Win Round ${round}`;
     }
 
-    const callerName = PLAYER_SHORT[callerPlayer];
-    const callerTricks = callerTeam === 0 ? us : them;
-    const callLabel = isCleanSweepBid ? '13 Clean Sweep' : `${bid} tricks`;
-    const deltaStr = scoreDelta > 0 ? `+${scoreDelta}` : `${scoreDelta}`;
-    if (endedHidden) {
-      subEl.textContent = `${playerPossessive(callerPlayer)} Hidden Trump stayed secret through Trick 12. ${TEAM_NAMES[callerTeam]} automatically ${teamVerb(callerTeam, 'wins', 'win')} the call (${callLabel}) for ${deltaStr} points!`;
-    } else {
-      subEl.textContent = bidMade
-        ? `${callerName} called ${callLabel} and captured ${callerTricks}. ${TEAM_NAMES[callerTeam]} ${teamVerb(callerTeam, 'scores', 'score')} ${deltaStr} points!`
-        : `${callerName} called ${callLabel} and captured ${callerTricks}. ${TEAM_NAMES[callerTeam]} ${teamVerb(callerTeam, 'takes', 'take')} ${deltaStr} points (other team +0).`;
+    const callLabel = isCleanSweepBid ? '13 Sweep' : `${bid}`;
+    const hiddenDetail = hiddenTrumpCard ? ` (${cardText(hiddenTrumpCard)})` : '';
+    const trumpPart = trumpSuit
+      ? ` · Trump: ${SUIT_SYMBOL[trumpSuit]} ${SUIT_NAME[trumpSuit]}${hiddenDetail}${trumpWasRevealed ? '' : ' Hidden'}`
+      : '';
+    if (metaEl) {
+      metaEl.textContent = `Call: ${callLabel} (${PLAYER_SHORT[callerPlayer]})${trumpPart}`;
     }
 
     doc.getElementById('summary-us-tricks').textContent = us;
@@ -128,63 +126,52 @@ export function createUI(scheduler, doc = document) {
     const usDelta = callerTeam === 0 ? scoreDelta : 0;
     const themDelta = callerTeam === 1 ? scoreDelta : 0;
     if (usDeltaEl) {
-      usDeltaEl.textContent = `${formatDelta(usDelta)} • Total: ${matchScore[0]}/${targetScore}`;
+      usDeltaEl.textContent = `${formatDelta(usDelta)} · ${matchScore[0]}/${targetScore}`;
     }
     if (themDeltaEl) {
-      themDeltaEl.textContent = `${formatDelta(themDelta)} • Total: ${matchScore[1]}/${targetScore}`;
+      themDeltaEl.textContent = `${formatDelta(themDelta)} · ${matchScore[1]}/${targetScore}`;
     }
-
-    const cardDetail = hiddenTrumpCard ? ` (${cardText(hiddenTrumpCard)} hidden)` : '';
-    const trumpNote = trumpSuit
-      ? `Trump (Rang): ${SUIT_SYMBOL[trumpSuit]} ${SUIT_NAME[trumpSuit]}${cardDetail}, ${trumpWasRevealed ? 'Opened' : 'Stayed Hidden'}. `
-      : '';
-    doc.getElementById('summary-dealer-note').textContent = `${trumpNote}${dealerNote}`;
 
     const nextBtn = doc.getElementById('btn-next-round');
     if (nextBtn) {
-      nextBtn.textContent = matchWinner !== null ? 'Start New Match →' : 'Deal Next Round →';
+      nextBtn.textContent = matchWinner !== null ? 'New Match →' : 'Next Round →';
     }
   }
 
   function updateTurnCoachTip(state, settings) {
-    const nonAceSuffix = (settings.noAcePickup && state.tricksPlayed < 12) ? ' with a non-Ace' : '';
+    const nonAce = (settings.noAcePickup && state.tricksPlayed < 12) ? ' (non-Ace)' : '';
     if (state.streakPlayer === 0) {
       if (!state.trumpRevealed) {
-        setCoach(`Your turn to lead! Piles don't sweep until Hidden Trump is opened. Keep control${state.callingTeam === 0 ? ' and balance suits.' : ' and drain a suit to force a void!'}`);
+        setCoach(state.callingTeam === 0
+          ? 'Your lead. Balance suits to keep Trump hidden.'
+          : 'Your lead. Repeat a suit to force a void.');
       } else {
         setCoach(state.aceBlocked && settings.noAcePickup
-          ? `Your turn! Your streak is Ace-blocked (${state.unclaimedPile} in pile). Win${nonAceSuffix} to sweep!`
-          : `Your turn! You have a 1-trick streak. Win this trick${nonAceSuffix} to sweep ${state.unclaimedPile + 1} tricks!`);
+          ? `Ace-blocked: win${nonAce} to sweep.`
+          : `1-trick streak: win${nonAce} to sweep ${state.unclaimedPile + 1}.`);
       }
     } else if (state.streakPlayer === 2) {
       setCoach(!state.trumpRevealed
-        ? `Your turn! Partner holds the streak (${state.unclaimedPile} in pile). Piles don't sweep until Trump is opened.`
-        : `Your turn! Your Partner holds a streak (${state.unclaimedPile} in pile). Help them win${nonAceSuffix} or protect the pile!`);
+        ? 'Partner leads streak (no sweeps while hidden).'
+        : `Partner holds streak: help them win${nonAce}.`);
     } else if (state.streakPlayer !== null) {
-      const oppBlockNote = state.aceBlocked && settings.noAcePickup ? ' (needs a non-Ace win)' : '';
       setCoach(!state.trumpRevealed
-        ? `${PLAYER_SHORT[state.streakPlayer]} leads the streak (${state.unclaimedPile} in pile). No sweeps while hidden; win to control the next suit!`
-        : `Watch out! ${PLAYER_SHORT[state.streakPlayer]} has a streak with ${state.unclaimedPile} in the pile${oppBlockNote}. Try to break it!`);
+        ? `${PLAYER_SHORT[state.streakPlayer]} leads streak (no sweeps yet).`
+        : `${PLAYER_SHORT[state.streakPlayer]} can sweep next trick. Break it!`);
     } else if (state.currentTrick.length === 0) {
-      setCoach(`Your turn to lead Trick ${state.tricksPlayed + 1}.`);
+      setCoach(`Your lead (Trick ${state.tricksPlayed + 1}).`);
     } else {
       const ledSuit = state.currentTrick[0].card.suit;
       const hasSuit = state.hands[0].some(c => c.suit === ledSuit);
       if (hasSuit) {
-        setCoach(`Follow ${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]} (highlighted cards).`);
+        setCoach(`Follow ${SUIT_NAME[ledSuit]} ${SUIT_SYMBOL[ledSuit]}.`);
       } else if (state.trumpRevealed && state.trump) {
-        setCoach(`You're void in ${SUIT_NAME[ledSuit]}! Cut with Trump (${SUIT_SYMBOL[state.trump]}) or discard.`);
+        setCoach(`Void in ${SUIT_NAME[ledSuit]}: cut with ${SUIT_SYMBOL[state.trump]} or discard.`);
       } else {
         const mySecretTrump = getKnownTrump(state, 0);
-        if (mySecretTrump) {
-          setCoach(
-            `You're void in ${SUIT_NAME[ledSuit]}! Discard to keep your ${SUIT_NAME[mySecretTrump]} ${SUIT_SYMBOL[mySecretTrump]} hidden (auto-win at Trick 12), or tap "Open Trump" to reveal it.`
-          );
-        } else {
-          setCoach(
-            `You're void in ${SUIT_NAME[ledSuit]}! Tap "Open Trump" to reveal Rang and play a trump if you hold one, or discard to keep it hidden.`
-          );
-        }
+        setCoach(mySecretTrump
+          ? `Void in ${SUIT_NAME[ledSuit]}: discard to stay hidden, or Open Trump.`
+          : `Void in ${SUIT_NAME[ledSuit]}: Open Trump or discard.`);
       }
     }
   }

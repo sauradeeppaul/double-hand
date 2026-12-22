@@ -20,6 +20,7 @@ CAPTURE_DIR = os.environ.get("CAPTURE_SCREENSHOTS_DIR")
 VIEWPORTS = [
     {"name": "phone-portrait", "width": 390, "height": 844, "is_mobile": True, "has_touch": True, "mode": "portrait"},
     {"name": "phone-compact", "width": 375, "height": 667, "is_mobile": True, "has_touch": True, "mode": "portrait"},
+    {"name": "phone-landscape", "width": 844, "height": 390, "is_mobile": True, "has_touch": True, "mode": "landscape"},
     {"name": "desktop-monitor", "width": 1440, "height": 900, "is_mobile": False, "has_touch": False, "mode": "landscape"},
 ]
 
@@ -82,36 +83,24 @@ def verify_viewport(browser, base_url, vp):
     page.wait_for_function("() => document.querySelectorAll('#player-hand .playing-card').length === 5", timeout=10000)
     page.wait_for_timeout(180)
 
-    # 1. Verify Mobile Coach & Options UX (explicit text labels + 1-tap Hide on Coach bar + Options persistence)
-    header_texts = page.evaluate(
-        """() => ({
-            coach: document.getElementById('btn-coach').innerText.trim(),
-            hint: document.getElementById('btn-hint').innerText.trim(),
-            rules: document.getElementById('btn-rules').innerText.trim(),
-            options: document.getElementById('btn-settings').innerText.trim(),
-            hideBtn: document.getElementById('btn-coach-hide').innerText.trim()
-        })"""
-    )
-    assert "Coach: ON" in header_texts["coach"], f"{vp['name']}: expected visible 'Coach: ON' label, got {header_texts['coach']!r}"
-    assert "Hint" in header_texts["hint"], f"{vp['name']}: expected visible 'Hint' label, got {header_texts['hint']!r}"
-    assert "Options" in header_texts["options"], f"{vp['name']}: expected visible 'Options' label, got {header_texts['options']!r}"
-    assert "Hide" in header_texts["hideBtn"], f"{vp['name']}: expected visible 'Hide' button in #coach-bar"
-
-    for btn_sel in ("#btn-coach", "#btn-hint", "#btn-rules", "#btn-settings", "#btn-coach-hide", "#hud-trump-box", "#hud-call-box", "#hud-score-box"):
+    # 1. Verify compact header controls fit inside viewport and pile widget stays hidden during bidding
+    for btn_sel in ("#btn-coach", "#btn-hint", "#btn-rules", "#btn-settings", "#hud-trump-box", "#hud-call-box", "#hud-score-box"):
         assert_inside_viewport(get_rect(page, btn_sel), vp, btn_sel)
 
-    # Tap "✕ Hide" directly inside #coach-bar -> hides bar, flips top button to Coach: OFF, persists in localStorage
-    page.click("#btn-coach-hide")
+    assert page.eval_on_selector("#pile-widget", "el => el.classList.contains('hidden')"), f"{vp['name']}: #pile-widget should be hidden during bidding"
+
+    # Toggle Coach OFF directly from header #btn-coach -> hides bar, updates aria-pressed, persists in localStorage
+    page.click("#btn-coach")
     coach_off_state = page.evaluate(
         """() => ({
             barHidden: document.getElementById('coach-bar').classList.contains('hidden'),
-            btnText: document.getElementById('btn-coach').innerText.trim(),
+            pressed: document.getElementById('btn-coach').getAttribute('aria-pressed'),
             optChecked: document.getElementById('opt-coach-mode').checked,
             saved: JSON.parse(window.localStorage.getItem('doubleHandOptions_v3') || '{}')
         })"""
     )
-    assert coach_off_state["barHidden"], f"{vp['name']}: #coach-bar should hide after clicking #btn-coach-hide"
-    assert "Coach: OFF" in coach_off_state["btnText"], f"{vp['name']}: expected 'Coach: OFF', got {coach_off_state['btnText']!r}"
+    assert coach_off_state["barHidden"], f"{vp['name']}: #coach-bar should hide after clicking #btn-coach"
+    assert coach_off_state["pressed"] == "false", f"{vp['name']}: #btn-coach aria-pressed should be 'false'"
     assert coach_off_state["optChecked"] is False, f"{vp['name']}: #opt-coach-mode should uncheck when Coach is hidden"
     assert coach_off_state["saved"].get("coachMode") is False, f"{vp['name']}: localStorage should persist coachMode=False"
 
@@ -242,20 +231,19 @@ def verify_viewport(browser, base_url, vp):
             document.getElementById('slot-1').innerHTML = sample('K', '♥', true, false);
             document.getElementById('slot-2').innerHTML = sample('Q', '♦', true, false);
             document.getElementById('slot-3').innerHTML = sample('10', '♣', false, false);
+            document.getElementById('pile-widget').classList.remove('hidden', 'pile-empty');
             document.getElementById('pile-count').textContent = '4';
             document.getElementById('pile-stack-visual').innerHTML =
               '<div class="flex items-center justify-center">' +
-              Array.from({ length: 4 }, (_, i) => `<div class="mini-card-back" style="margin-left:${i === 0 ? 0 : -12}px; transform: rotate(${(i - 2) * 5}deg)"></div>`).join('') +
+              Array.from({ length: 4 }, (_, i) => `<div class="mini-card-back" style="margin-left:${i === 0 ? 0 : -11}px; transform: rotate(${(i - 2) * 5}deg)"></div>`).join('') +
               '</div>';
-            document.getElementById('pile-streak-info').innerHTML =
-              '<span class="text-amber-300 font-bold">🔥 East (2•A-Blk)</span> — Needs non-Ace!';
+            document.getElementById('pile-streak-info').textContent = '🔥 East · No-Ace';
             const streakEl = document.getElementById('streak-1');
-            streakEl.textContent = '🔥 2 (A-Blk)';
+            streakEl.textContent = '🔥 2 · A-Blk';
             streakEl.classList.remove('hidden');
             document.getElementById('btn-open-trump').classList.remove('hidden');
-            document.getElementById('turn-indicator').classList.add('hidden');
             const toast = document.getElementById('toast');
-            toast.textContent = 'Ace Block! East won with an Ace—pile stays!';
+            toast.textContent = 'Must follow Hearts ♥.';
             toast.classList.remove('hidden');
         }"""
     )

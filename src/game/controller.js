@@ -11,14 +11,14 @@ import {
   playerPossessive,
   playerVerb,
   teamVerb
-} from '../engine/constants.js?v=mxybxe75';
+} from '../engine/constants.js?v=mxyd7761';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=mxybxe75';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxybxe75';
+} from '../engine/deck.js?v=mxyd7761';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxyd7761';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -31,10 +31,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=mxybxe75';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxybxe75';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxybxe75';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxybxe75';
+} from '../engine/rules.js?v=mxyd7761';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxyd7761';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxyd7761';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxyd7761';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -77,7 +77,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     ui.renderAll(state, settings);
     ui.setCoach(
-      `Round ${state.round}: ${state.dealer === 0 ? 'You deal' : `${PLAYER_NAMES[state.dealer]} deals`} 5 cards each. ${firstBidder === 0 ? 'You open' : `${PLAYER_NAMES[firstBidder]} opens`} the point calling (8+).`
+      `R${state.round}: ${state.dealer === 0 ? 'You deal' : `${PLAYER_SHORT[state.dealer]} deals`} 5 cards. ${firstBidder === 0 ? 'You call' : `${PLAYER_SHORT[firstBidder]} calls`} first.`
     );
     if (!(await scheduler.wait(450, token))) return;
 
@@ -104,14 +104,9 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     if (bidder === 0) {
       state.busy = false;
       ui.renderAll(state, settings);
-      const minBid = getMinNextBid(state);
-      if (state.bidding.highBid === 0) {
-        ui.setCoach('Your turn to call! Inspect your 5 cards and call 8+ tricks to place Hidden Trump, or Pass.');
-      } else {
-        ui.setCoach(
-          `Current call is ${state.bidding.highBid} by ${PLAYER_SHORT[state.bidding.highBidder]}. Call ${minBid}+ to win Hidden Trump, or Pass.`
-        );
-      }
+      ui.setCoach(state.bidding.highBid === 0
+        ? 'Your call (8+ or Pass).'
+        : `Raise to ${getMinNextBid(state)}+ or Pass.`);
       return;
     }
 
@@ -144,22 +139,18 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.phase = 'chooseTrump';
     state.currentTurn = winner;
 
-    if (forced) {
-      ui.showToast(`All passed: ${PLAYER_SHORT[winner]} ${playerVerb(winner, 'take', 'takes')} the minimum call of ${bid}.`);
-    } else {
-      ui.showToast(`${PLAYER_SHORT[winner]} won the call at ${bid} tricks!`);
-    }
+    const callMsg = forced
+      ? `All passed: ${PLAYER_SHORT[winner]} ${playerVerb(winner, 'take', 'takes')} ${bid}.`
+      : `${PLAYER_SHORT[winner]} called ${bid}.`;
 
     if (winner === 0) {
       state.busy = false;
       ui.renderAll(state, settings);
-      ui.setCoach(
-        `You won the call at ${bid} tricks! Tap 1 card from your 5 cards to hide face-down as Trump (Rang). You will play with 12 until it opens.`
-      );
+      ui.setCoach(`${callMsg} Tap 1 card to hide as Trump.`);
     } else {
       state.busy = true;
       ui.renderAll(state, settings);
-      ui.setCoach(`${PLAYER_NAMES[winner]} won the call at ${bid} and is hiding 1 card face-down as Trump...`);
+      ui.setCoach(`${callMsg} Hiding 1 card as Trump...`);
       if (!(await scheduler.wait(600, expectedToken))) return;
       const aiCard = chooseAITrumpCard(state.hands[winner], settings);
       await selectTrumpCard(aiCard.id, true, expectedToken);
@@ -203,9 +194,9 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     sortHandsForVisibility(state);
 
     if (caller === 0) {
-      ui.showToast(`You hid ${cardText(hideRes.card)} face-down as Trump!`);
+      ui.setCoach(`Hid ${cardText(hideRes.card)} as Trump. Dealing 4 + 4...`);
     } else {
-      ui.showToast(`${PLAYER_SHORT[caller]} hid 1 card face-down as Trump!`);
+      ui.setCoach(`${PLAYER_SHORT[caller]} hid 1 card as Trump. Dealing 4 + 4...`);
     }
 
     if (isPost13) {
@@ -216,7 +207,6 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     }
 
     state.phase = 'dealing8';
-    ui.setCoach('Hidden Trump card set aside! Dealing the remaining 8 cards in two batches of 4 (5 + 4 + 4)...');
     ui.renderAll(state, settings);
 
     if (!(await scheduler.wait(500, token))) return;
@@ -347,16 +337,15 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     const suitLabel = `${SUIT_NAME[res.trump]} ${SUIT_SYMBOL[res.trump]}`;
     const cardLabel = res.returnedCard ? ` (${cardText(res.returnedCard)})` : '';
     ui.showBanner(`TRUMP OPENED: ${suitLabel}!`, getTeam(playerIdx) === 0);
-    ui.showToast(`${PLAYER_SHORT[playerIdx]} opened Hidden Trump: ${suitLabel}${cardLabel}!`);
 
     if (playerIdx === 0) {
       ui.setCoach(
         res.hasTrumpToPlay
-          ? `Hidden Trump is ${suitLabel}${cardLabel}! Since you opened it, you must play a ${SUIT_NAME[res.trump]} card on this trick.`
-          : `Hidden Trump is ${suitLabel}${cardLabel}! You hold no ${SUIT_NAME[res.trump]} cards, so discard any card.`
+          ? `Trump is ${suitLabel}${cardLabel}. Play a ${SUIT_NAME[res.trump]} card.`
+          : `Trump is ${suitLabel}${cardLabel}. No ${SUIT_NAME[res.trump]}, discard any card.`
       );
     } else {
-      ui.setCoach(`${PLAYER_NAMES[playerIdx]} opened Hidden Trump: ${suitLabel}${cardLabel}!`);
+      ui.setCoach(`${PLAYER_SHORT[playerIdx]} opened Trump: ${suitLabel}${cardLabel}.`);
     }
 
     ui.renderAll(state, settings);
@@ -378,11 +367,9 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     if (!result.ok) {
       if (playerIdx === 0) {
         if (result.reason === 'must_play_trump') {
-          ui.showToast(
-            `You opened Trump. You must play ${SUIT_NAME[result.trumpSuit]} ${SUIT_SYMBOL[result.trumpSuit]}!`
-          );
+          ui.showToast(`Must play ${SUIT_NAME[result.trumpSuit]} ${SUIT_SYMBOL[result.trumpSuit]} after opening Trump.`);
         } else if (result.reason === 'must_follow_suit') {
-          ui.showToast(`You must follow suit (${SUIT_NAME[result.ledSuit]} ${SUIT_SYMBOL[result.ledSuit]})!`);
+          ui.showToast(`Must follow ${SUIT_NAME[result.ledSuit]} ${SUIT_SYMBOL[result.ledSuit]}.`);
         }
       }
       return;
@@ -392,7 +379,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       const { suit, highRank, lowRank } = result.highLowSignal;
       const sym = SUIT_SYMBOL[suit];
       ui.showToast(
-        `Optional tactic: Partner played high-low in ${SUIT_NAME[suit]} (${RANK_LABEL[highRank]}${sym} then ${RANK_LABEL[lowRank]}${sym}), often a hint they're running out (not a rule).`
+        `Tip: Partner echoed high-low in ${SUIT_NAME[suit]} (${RANK_LABEL[highRank]}${sym} then ${RANK_LABEL[lowRank]}${sym}), optional signal.`
       );
     }
 
@@ -443,14 +430,12 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     const outcome = resolveTrickOutcome(state, settings);
     const { winner, winCard, winTeam } = outcome;
-    const winnerLabel = winner === 0 ? 'You' : PLAYER_NAMES[winner];
+    const winnerLabel = winner === 0 ? 'You' : PLAYER_SHORT[winner];
 
     if (outcome.type === 'hiddenWin') {
       const { callerTeam } = outcome;
       ui.showBanner(`TRUMP STAYED HIDDEN! ${TEAM_NAMES[callerTeam].toUpperCase()} ${teamVerb(callerTeam, 'WINS', 'WIN')}!`, callerTeam === 0);
-      ui.setCoach(
-        `Trick 12 complete with Hidden Trump still unrevealed. ${TEAM_NAMES[callerTeam]} automatically ${teamVerb(callerTeam, 'wins', 'win')} the round!`
-      );
+      ui.setCoach(`Trump stayed hidden through Trick 12. ${TEAM_NAMES[callerTeam]} ${teamVerb(callerTeam, 'wins', 'win')}!`);
       if (!(await scheduler.wait(2100, token))) return;
       finishRound();
       return;
@@ -459,45 +444,29 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     if (outcome.type === 'final13') {
       const { swept } = outcome;
       ui.showBanner(`13TH TRICK! ${PLAYER_SHORT[winner]} ${playerVerb(winner, 'sweep', 'sweeps')} ${swept}!`, winTeam === 0);
-      ui.setCoach(
-        `${winnerLabel} won the final 13th trick and swept the remaining ${swept} trick${swept > 1 ? 's' : ''}!`
-      );
+      ui.setCoach(`${winnerLabel} swept the final ${swept} trick${swept > 1 ? 's' : ''}.`);
       if (!(await scheduler.wait(2000, token))) return;
       finishRound();
       return;
     }
 
     if (outcome.type === 'hiddenStreak') {
-      ui.showToast(`Trump is hidden: no sweep yet! (${outcome.pileAfter} in pile)`);
-      ui.setCoach(
-        `${winnerLabel} won ${outcome.streakCount} in a row, but Trump is still hidden! The ${outcome.pileAfter}-trick pile stays unclaimed until Rang is opened.`
-      );
+      ui.setCoach(`${winnerLabel} won ${outcome.streakCount} in a row. No sweeps until Trump opens.`);
     } else if (outcome.type === 'aceBlocked') {
-      ui.showToast(`Ace Block! ${PLAYER_SHORT[winner]} won with an Ace, so the pile stays!`);
-      ui.setCoach(
-        `House Rule (No Ace Pick-Up): ${winnerLabel} won with ${cardText(winCard)}, so the ${outcome.pileAfter}-trick pile stays! ${winner === 0 ? 'You keep' : 'They keep'} the lead and streak until a non-Ace win.`
-      );
+      ui.setCoach(`Ace Block: ${winnerLabel} won with ${cardText(winCard)}. Pile stays until a non-Ace win.`);
     } else if (outcome.type === 'doubleHand') {
       const { swept } = outcome;
-      ui.showBanner(`DOUBLE HAND! ${PLAYER_SHORT[winner]} swept ${swept} trick${swept > 1 ? 's' : ''}!`, winTeam === 0);
-      ui.setCoach(
-        `DOUBLE HAND! ${winnerLabel} won 2 tricks in a row and swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}!`
-      );
+      ui.showBanner(`DOUBLE HAND! ${PLAYER_SHORT[winner]} swept ${swept}!`, winTeam === 0);
+      ui.setCoach(`${winnerLabel} swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}.`);
       if (!(await scheduler.wait(1900, token))) return;
     } else {
       const { prevStreak, pileAfter } = outcome;
       if (prevStreak !== null && getTeam(prevStreak) === winTeam) {
-        ui.setCoach(
-          `${winnerLabel} won with ${cardText(winCard)}. Since it wasn't ${prevStreak === 0 ? 'you' : PLAYER_SHORT[prevStreak]}, the streak transfers to ${winner === 0 ? 'you' : PLAYER_SHORT[winner]} (${pileAfter} in pile).`
-        );
+        ui.setCoach(`Streak moves to ${winner === 0 ? 'you' : PLAYER_SHORT[winner]} (${pileAfter} in pile).`);
       } else if (prevStreak !== null) {
-        ui.setCoach(
-          `${winnerLabel} broke ${playerPossessive(prevStreak).toLowerCase()} streak! ${winnerLabel} now ${playerVerb(winner, 'have', 'has')} a 1-trick streak with ${pileAfter} in the pile.`
-        );
+        ui.setCoach(`${winnerLabel} broke ${playerPossessive(prevStreak).toLowerCase()} streak (${pileAfter} in pile).`);
       } else {
-        ui.setCoach(
-          `${winnerLabel} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile${state.trumpRevealed ? ': 1 more win to sweep!' : ' (no sweeps until Trump opens).'}`
-        );
+        ui.setCoach(`${winnerLabel} won Trick ${state.tricksPlayed}${state.trumpRevealed ? ' (1 more to sweep).' : ' (hidden).'}`);
       }
     }
 
@@ -531,7 +500,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     if (state.phase === 'bidding' && state.bidding.currentBidder === 0) {
       const rec = chooseAIBid(state, settings, 0);
-      showHintFeedback(`💡 Hint: ${rec.reason}`);
+      showHintFeedback(rec.reason);
       return;
     }
 
@@ -541,7 +510,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
         state.hintCardId = recCard.id;
         ui.renderPlayerHand(state);
         showHintFeedback(
-          `💡 Hint: Hide ${cardText(recCard)} face-down as Trump (${SUIT_NAME[recCard.suit]} ${SUIT_SYMBOL[recCard.suit]}). It sets your strongest trump suit while keeping your high cards playable.`
+          `Hide ${cardText(recCard)} (${SUIT_NAME[recCard.suit]} ${SUIT_SYMBOL[recCard.suit]}) to keep high cards playable.`
         );
       }
       return;
@@ -549,7 +518,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     if (state.phase === 'slam13' && state.currentTurn === 0) {
       const rec = evaluateCleanSweep13(state.hands[0], settings);
-      showHintFeedback(`💡 Hint: ${rec.reason}`);
+      showHintFeedback(rec.reason);
       return;
     }
 
@@ -558,14 +527,14 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
         const openRec = decideOpenTrump(state, settings, 0);
         if (openRec.open) {
           state.hintCardId = null;
-          showHintFeedback(`💡 Hint: ${openRec.reason}`);
+          showHintFeedback(openRec.reason);
           ui.renderPlayerHand(state);
           return;
         }
       }
       const rec = chooseSmartCard(state, settings, 0);
       state.hintCardId = rec.card.id;
-      showHintFeedback(`💡 Hint: ${rec.reason}`);
+      showHintFeedback(rec.reason);
       ui.renderPlayerHand(state);
     }
   }

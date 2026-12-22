@@ -53,16 +53,16 @@
   }
 }
 
-/* Short landscape viewports (e.g. phone turned sideways) */
+/* Short landscape viewports (e.g. phone turned sideways, 844x390) */
 @media (min-width: 768px) and (max-height: 540px) {
   :root {
-    --hand-card-w: 60px;
-    --hand-card-h: 84px;
-    --hand-overlap-x: -16px;
-    --arena-card-w: 54px;
-    --arena-card-h: 74px;
-    --arena-gap-x: 8px;
-    --arena-center-h: 14px;
+    --hand-card-w: 52px;
+    --hand-card-h: 72px;
+    --hand-overlap-x: -10px;
+    --arena-card-w: 44px;
+    --arena-card-h: 60px;
+    --arena-gap-x: 6px;
+    --arena-center-h: 12px;
   }
 }
 
@@ -115,8 +115,8 @@ body {
 
 @media (min-width: 768px) {
   .table-stage {
-    gap: 14px 18px;
-    grid-template-columns: 184px minmax(104px, 128px) auto minmax(104px, 128px) 184px;
+    gap: 12px 16px;
+    grid-template-columns: 152px minmax(88px, 118px) auto minmax(88px, 118px) 152px;
     grid-template-areas:
       ". . north . ."
       ". west arena east pile";
@@ -127,6 +127,79 @@ body {
     width: auto;
     justify-content: flex-start;
   }
+}
+
+@media (min-width: 768px) and (max-height: 540px) {
+  .table-stage {
+    gap: 4px 12px;
+    grid-template-columns: 124px minmax(78px, 98px) auto minmax(78px, 98px) 124px;
+  }
+}
+
+/* ============================================================================
+   PLAYER BADGES (Unified clean look across portrait & landscape)
+   ============================================================================ */
+.player-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  line-height: 1.2;
+  transition: box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.player-badge-side {
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  min-width: 68px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .player-badge {
+    font-size: 13px;
+    padding: 4px 12px;
+  }
+
+  .player-badge-side {
+    padding: 8px 12px;
+    min-width: 84px;
+  }
+}
+
+.count-pill {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.role-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.streak-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  color: #052e16;
+  white-space: nowrap;
 }
 
 /* ============================================================================
@@ -140,17 +213,30 @@ body {
   row-gap: 4px;
   padding: 10px 12px;
   border-radius: 28px;
-  border: 2px solid rgba(251, 191, 36, 0.22);
-  background: rgba(2, 44, 34, 0.34);
-  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.35);
+  border: 1.5px solid rgba(251, 191, 36, 0.2);
+  background: rgba(2, 44, 34, 0.3);
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.32);
   align-items: center;
   justify-items: center;
+  transition: opacity 0.2s ease;
+}
+
+.trick-arena.arena-preplay {
+  opacity: 0.22;
+}
+
+@media (max-width: 767px) {
+  .table-stage.stage-preplay .area-west,
+  .table-stage.stage-preplay .area-east {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 @media (min-width: 768px) {
   .trick-arena {
-    padding: 16px 22px;
-    border-radius: 36px;
+    padding: 14px 20px;
+    border-radius: 34px;
     row-gap: 6px;
   }
 }
@@ -159,7 +245,7 @@ body {
   width: var(--arena-card-w);
   height: var(--arena-card-h);
   border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -181,13 +267,13 @@ body {
   justify-content: center;
   font-size: 12px;
   color: rgba(251, 191, 36, 0.45);
-  background: rgba(0, 0, 0, 0.22);
+  background: rgba(0, 0, 0, 0.2);
   border: 1px solid rgba(251, 191, 36, 0.16);
   pointer-events: none;
 }
 
 /* ============================================================================
-   UNCLAIMED PILE WIDGET (Horizontal Strip on Phone, Vertical Dock on Desktop)
+   COMPACT PILE WIDGET (Slim strip on phone, quiet dock on desktop)
    ============================================================================ */
 .pile-widget {
   display: flex;
@@ -195,28 +281,28 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 12px;
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.52);
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-  width: 100%;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  width: fit-content;
+  min-width: 120px;
   max-width: 390px;
+}
+
+.pile-widget.pile-empty {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: none;
+  opacity: 0.72;
 }
 
 .pile-header-block {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-}
-
-.pile-meta-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
   min-width: 0;
 }
 
@@ -227,20 +313,22 @@ body {
     justify-content: center;
     text-align: center;
     gap: 6px;
-    padding: 14px 14px;
-    border-radius: 22px;
-    width: 184px;
-    max-width: 184px;
+    padding: 10px 12px;
+    border-radius: 18px;
+    width: 148px;
+    min-width: 120px;
   }
 
   .pile-header-block {
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
+}
 
-  .pile-meta-block {
-    align-items: center;
-    text-align: center;
+@media (min-width: 768px) and (max-height: 540px) {
+  .pile-widget {
+    width: 122px;
+    padding: 7px 9px;
   }
 }
 
@@ -262,6 +350,7 @@ body {
   padding: 4px 5px;
   flex-shrink: 0;
   touch-action: manipulation;
+  overflow: hidden;
 }
 
 .arena-slot .playing-card {
@@ -399,8 +488,8 @@ body {
 
 /* Mini stacked card backs for unclaimed pile */
 .mini-card-back {
-  width: 18px;
-  height: 26px;
+  width: 14px;
+  height: 20px;
   border-radius: 3px;
   background: repeating-linear-gradient(
     45deg,
@@ -409,15 +498,15 @@ body {
     #991b1b 3px,
     #991b1b 6px
   );
-  border: 1.5px solid #fef3c7;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  border: 1px solid #fef3c7;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
 @media (min-width: 768px) {
   .mini-card-back {
-    width: 24px;
-    height: 34px;
-    border-radius: 4px;
+    width: 20px;
+    height: 28px;
+    border-radius: 3px;
   }
 }
 
@@ -426,12 +515,33 @@ body {
 ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); border-radius: 4px; }
 ::-webkit-scrollbar-thumb { background: rgba(229, 193, 88, 0.45); border-radius: 4px; }
 
-/* Compact portrait phones (e.g. 375x667): reclaim vertical space so 3-line coach tips,
-   the Open Trump action, and a full 13-card hand all fit without page scrolling. */
+/* Compact portrait phones (e.g. 375x667): reclaim vertical space so all elements fit without scrolling. */
 @media (max-width: 767px) and (max-height: 700px) {
   .table-stage { gap: 4px; }
   .pile-widget { padding: 3px 10px; }
   .trick-arena { padding: 6px 10px; row-gap: 2px; }
-  .hand-container { padding-top: 12px; gap: 4px; }
-  #coach-bar { padding-top: 4px; padding-bottom: 4px; }
+  .hand-container { padding-top: 10px; gap: 4px; }
+  #coach-bar { padding-top: 3px; padding-bottom: 3px; }
+}
+
+/* Short landscape phones (e.g. 844x390): tighten vertical chrome so hand + arena fit cleanly. */
+@media (min-width: 768px) and (max-height: 540px) {
+  header { padding-top: 2px; padding-bottom: 2px; }
+  main { padding-top: 2px; padding-bottom: 2px; }
+  main > section { padding-top: 0; padding-bottom: 0; }
+  #coach-bar { padding-top: 2px; padding-bottom: 2px; }
+  .trick-arena { padding: 4px 8px; row-gap: 2px; border-radius: 16px; }
+  .hand-container { padding-top: 8px; padding-bottom: 0; min-height: 78px; }
+  .playing-card.hinted { transform: translateY(-7px) scale(1.04) !important; }
+  .playing-card.playable:hover { transform: translateY(-7px) scale(1.03); }
+  .player-badge { padding: 2px 8px; font-size: 11px; }
+  .player-badge-side { padding: 4px 8px; min-width: 64px; }
+  .playing-card { padding: 3px 4px; border-radius: 7px; }
+  .playing-card > div:nth-child(1) span { font-size: 10px; line-height: 1; }
+  .playing-card > div:nth-child(1) > span { font-size: 8px; padding: 0 2px; }
+  .playing-card > div:nth-child(2) { font-size: 17px; line-height: 1; }
+  .playing-card > div:nth-child(3) span { font-size: 9px; line-height: 1; }
+  .arena-slot .playing-card > div:nth-child(1) span { font-size: 9px; }
+  .arena-slot .playing-card > div:nth-child(2) { font-size: 14px; }
+  .arena-slot .playing-card > div:nth-child(3) { display: none; }
 }
