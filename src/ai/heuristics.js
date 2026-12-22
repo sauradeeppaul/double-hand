@@ -1,12 +1,13 @@
-import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybmoyl';
-import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=mxybmoyl';
+import { RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybxe75';
+import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=mxybxe75';
 import {
   unseenHigherCount,
   remainingUnseenInSuit,
   isBossCard,
   hasKnownCutThreat,
+  isPartnerSignaledVoid,
   isSafeAgainstOpponents
-} from './tracker.js?v=mxybmoyl';
+} from './tracker.js?v=mxybxe75';
 
 export function pickBestDiscard(state, cards, playerIdx) {
   const knownTrump = getKnownTrump(state, playerIdx);
@@ -101,6 +102,13 @@ export function pickBestLowLead(state, cards, playerIdx) {
       const partnerCanTrump = !knownTrump || (trumpsOut > 0 && !state.voids[partnerIdx].has(knownTrump));
       if (partnerCanTrump && (state.trumpRevealed || myTeam !== state.callingTeam)) {
         score -= 14;
+      }
+    } else if (card.suit !== knownTrump && isPartnerSignaledVoid(state, partnerIdx, card.suit)) {
+      // Optional convention read: partner played high-low in this suit, hinting they may be out
+      const wantsVoidLead = (!state.trumpRevealed && myTeam !== state.callingTeam)
+        || (state.trumpRevealed && trumpsOut > 0 && !state.voids[partnerIdx].has(knownTrump));
+      if (wantsVoidLead) {
+        score -= 10;
       }
     }
 
@@ -247,5 +255,42 @@ export function pickBestStreakLead(state, settings, legal, playerIdx) {
   return {
     card: best,
     reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile. Lead ${cardText(best)} to contest the sweep!`
+  };
+}
+
+/**
+ * Optional partnership tactic (NOT a rule): when following suit and losing with
+ * a weak 2-card doubleton (both <= 10), play the higher spot card first so
+ * playing the lower card next completes a high-low echo hinting you are running out.
+ */
+export function pickHighLowSignalCard(state, losingCards, playerIdx) {
+  if (state.currentTrick.length === 0 || losingCards.length < 2) return null;
+
+  const ledSuit = state.currentTrick[0].card.suit;
+  const fullHand = state.hands[playerIdx];
+  const myTeam = getTeam(playerIdx);
+  const knownTrump = getKnownTrump(state, playerIdx);
+
+  // Only useful when defending while Trump is hidden, or for either team after reveal if holding trump
+  const wantToSignal = (!state.trumpRevealed && myTeam !== state.callingTeam)
+    || (state.trumpRevealed && knownTrump && ledSuit !== knownTrump && fullHand.some(c => c.suit === knownTrump));
+  if (!wantToSignal) return null;
+
+  const suitCards = fullHand.filter(c => c.suit === ledSuit).sort((a, b) => b.rank - a.rank);
+  if (suitCards.length !== 2) return null;
+  if (suitCards[0].rank > 10) return null; // Never waste honors (J/Q/K/A) just to signal
+
+  const plays = state.playerSuitPlays?.[playerIdx]?.[ledSuit];
+  if (!plays || plays.length !== 0) return null; // Start the high-low on the first trick of this suit
+
+  const losingSet = new Set(losingCards.map(c => c.id));
+  if (!losingSet.has(suitCards[0].id) || !losingSet.has(suitCards[1].id)) return null;
+
+  const high = suitCards[0];
+  const low = suitCards[1];
+  const goal = state.trumpRevealed ? 'cut with Trump' : 'open Hidden Trump';
+  return {
+    card: high,
+    reason: `Optional tactic (not a rule): you hold 2 low ${SUIT_NAME[ledSuit]} (${cardText(high)}, ${cardText(low)}). Playing ${cardText(high)} first sets up a high-low signal if you follow with ${cardText(low)} next, hinting to your partner you're running out so they can lead it to ${goal}.`
   };
 }

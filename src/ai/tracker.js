@@ -1,4 +1,4 @@
-import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=mxybmoyl';
+import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=mxybxe75';
 
 function callerKnowsHiddenCard(state, playerIdx, suit, rank) {
   return (
@@ -96,4 +96,12 @@ export function isSafeAgainstOpponents(state, card, playerIdx, oppTargets) {
   if (unseenHigherCount(state, card, playerIdx) > 0) return false;
   if (hasKnownCutThreat(state, card.suit, playerIdx, oppTargets)) return false;
   return true;
+}
+
+export function isPartnerSignaledVoid(state, partnerIdx, suit) {
+  return Boolean(
+    suit
+    && state.signaledVoids?.[partnerIdx]?.has(suit)
+    && !state.voids[partnerIdx].has(suit)
+  );
 }

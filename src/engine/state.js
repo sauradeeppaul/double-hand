@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxybmoyl';
+import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxybxe75';
 
 export function createSettings() {
   return {
@@ -21,6 +21,15 @@ export function createEmptyPlayedBySuit() {
 
 export function createEmptyVoids() {
   return [new Set(), new Set(), new Set(), new Set()];
+}
+
+export function createEmptyPlayerSuitPlays() {
+  return [0, 1, 2, 3].map(() => ({
+    spades: [],
+    hearts: [],
+    diamonds: [],
+    clubs: []
+  }));
 }
 
 export function createAuctionState(firstBidder = 0) {
@@ -55,6 +64,8 @@ export function createState() {
     hands: [[], [], [], []],
     playedBySuit: createEmptyPlayedBySuit(),
     voids: createEmptyVoids(),
+    playerSuitPlays: createEmptyPlayerSuitPlays(),
+    signaledVoids: createEmptyVoids(), // Optional inferred high-low echoes (public info, not rules)
     phase: 'idle',         // 'dealing5', 'bidding', 'chooseTrump', 'dealing8', 'slam13', 'chooseTrump13', 'playing', 'trickEnd', 'roundEnd'
     currentTurn: 0,
     trickLeader: 0,
@@ -104,6 +115,8 @@ export function resetRoundState(state, settings, firstBidder, deck) {
   state.hands = [[], [], [], []];
   state.playedBySuit = createEmptyPlayedBySuit();
   state.voids = createEmptyVoids();
+  state.playerSuitPlays = createEmptyPlayerSuitPlays();
+  state.signaledVoids = createEmptyVoids();
   state.currentTrick = [];
   state.tricksPlayed = 0;
   state.unclaimedPile = 0;

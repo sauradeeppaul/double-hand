@@ -1,7 +1,7 @@
-import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES, cardText, playerPossessive, teamVerb } from '../engine/constants.js?v=mxybmoyl';
-import { getKnownTrump } from '../engine/rules.js?v=mxybmoyl';
-import { renderAll } from './renderer.js?v=mxybmoyl';
-import { renderPlayerHand } from './cards.js?v=mxybmoyl';
+import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES, cardText, playerPossessive, teamVerb } from '../engine/constants.js?v=mxybxe75';
+import { getKnownTrump } from '../engine/rules.js?v=mxybxe75';
+import { renderAll } from './renderer.js?v=mxybxe75';
+import { renderPlayerHand } from './cards.js?v=mxybxe75';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {

@@ -464,3 +464,107 @@ test('Team A balances suits away from lastLedSuit while Team B repeats depleted 
     assert.equal(rec.card.suit, 'hearts');
   }
 });
+
+test('optional high-low doubleton signaling: sends high-first when defending/attacking after reveal, skips Team A while hidden, skips honors, and partner reads echo', () => {
+  // 1. Public echo detection via applyCardPlay (8H then 4H records signaledVoids without peeking)
+  {
+    const { state } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 1,
+      callingTeam: 1,
+      currentTurn: 2,
+      currentTrick: [{ player: 1, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[2] = [C('hearts', 8), C('hearts', 4)];
+    const play1 = applyCardPlay(state, 2, 'hearts-8');
+    assert.equal(play1.highLowSignal, null);
+    assert.equal(state.signaledVoids[2].has('hearts'), false);
+
+    state.currentTrick = [{ player: 1, card: C('hearts', 13), trumpActive: false }];
+    const play2 = applyCardPlay(state, 2, 'hearts-4');
+    assert.ok(play2.highLowSignal);
+    assert.equal(play2.highLowSignal.suit, 'hearts');
+    assert.equal(play2.highLowSignal.highRank, 8);
+    assert.equal(play2.highLowSignal.lowRank, 4);
+    assert.equal(state.signaledVoids[2].has('hearts'), true);
+  }
+
+  // 2. Defender (Team B) while hidden sends the higher card (8H) of a weak doubleton to hint shortness
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 1,
+      currentTrick: [{ player: 0, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[1] = [C('hearts', 8), C('hearts', 4), C('clubs', 5)];
+    const rec = chooseSmartCard(state, settings, 1);
+    assert.equal(rec.card.id, 'hearts-8');
+    assert.match(rec.reason, /not a rule/i);
+  }
+
+  // 3. Team A while hidden does NOT send high-low (doesn't tip off defenders)
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 2,
+      currentTrick: [{ player: 1, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[2] = [C('hearts', 8), C('hearts', 4), C('clubs', 5)];
+    const rec = chooseSmartCard(state, settings, 2);
+    assert.equal(rec.card.id, 'hearts-4');
+  }
+
+  // 4. Never sacrifices honors (J/Q/K/A) just to signal
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 1,
+      currentTrick: [{ player: 0, card: C('hearts', 14), trumpActive: false }]
+    });
+    state.hands[1] = [C('hearts', 12), C('hearts', 4), C('clubs', 5)];
+    const rec = chooseSmartCard(state, settings, 1);
+    assert.equal(rec.card.id, 'hearts-4');
+  }
+
+  // 5. Attacking after reveal with trump in hand sends high-low to ask partner for a ruff
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: true,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 2,
+      currentTrick: [{ player: 1, card: C('hearts', 14), trumpActive: true }]
+    });
+    state.hands[2] = [C('hearts', 9), C('hearts', 3), C('spades', 6)];
+    const rec = chooseSmartCard(state, settings, 2);
+    assert.equal(rec.card.id, 'hearts-9');
+  }
+
+  // 6. Partner reads signaledVoids when leading (prefers signaled hearts over unsignaled diamonds)
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: true,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 0,
+      currentTrick: []
+    });
+    state.signaledVoids[2].add('hearts');
+    state.hands[0] = [C('hearts', 5), C('diamonds', 5)];
+    const rec = chooseSmartCard(state, settings, 0);
+    assert.equal(rec.card.suit, 'hearts');
+    assert.match(rec.reason, /high-low/i);
+  }
+});

@@ -2,6 +2,7 @@ import {
   MAX_BID,
   PLAYER_NAMES,
   PLAYER_SHORT,
+  RANK_LABEL,
   SUITS,
   SUIT_NAME,
   SUIT_SYMBOL,
@@ -10,14 +11,14 @@ import {
   playerPossessive,
   playerVerb,
   teamVerb
-} from '../engine/constants.js?v=mxybmoyl';
+} from '../engine/constants.js?v=mxybxe75';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=mxybmoyl';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxybmoyl';
+} from '../engine/deck.js?v=mxybxe75';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxybxe75';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -30,10 +31,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=mxybmoyl';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxybmoyl';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxybmoyl';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxybmoyl';
+} from '../engine/rules.js?v=mxybxe75';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxybxe75';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxybxe75';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxybxe75';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -385,6 +386,14 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
         }
       }
       return;
+    }
+
+    if (result.highLowSignal && result.highLowSignal.player === 2 && settings.coachMode) {
+      const { suit, highRank, lowRank } = result.highLowSignal;
+      const sym = SUIT_SYMBOL[suit];
+      ui.showToast(
+        `Optional tactic: Partner played high-low in ${SUIT_NAME[suit]} (${RANK_LABEL[highRank]}${sym} then ${RANK_LABEL[lowRank]}${sym}), often a hint they're running out (not a rule).`
+      );
     }
 
     ui.renderAll(state, settings);

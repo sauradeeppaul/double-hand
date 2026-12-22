@@ -4,7 +4,7 @@ import {
   MAX_BID,
   MIN_BID,
   PLAYER_NAMES
-} from './constants.js?v=mxybmoyl';
+} from './constants.js?v=mxybxe75';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
@@ -261,6 +261,29 @@ export function applyCardPlay(state, playerIdx, cardId) {
     state.lastLedSuit = card.suit;
   }
   state.playedBySuit[card.suit].add(card.rank);
+  let highLowSignal = null;
+  if (state.playerSuitPlays?.[playerIdx]?.[card.suit]) {
+    const plays = state.playerSuitPlays[playerIdx][card.suit];
+    plays.push(card.rank);
+    // Optional public reading: following suit high-then-low with spot cards (<=10) often signals a doubleton
+    if (
+      ledSuit
+      && card.suit === ledSuit
+      && plays.length === 2
+      && plays[0] > plays[1]
+      && plays[0] <= 10
+      && (!state.trumpRevealed || card.suit !== state.trump)
+      && !state.voids[playerIdx].has(card.suit)
+    ) {
+      state.signaledVoids?.[playerIdx]?.add(card.suit);
+      highLowSignal = {
+        player: playerIdx,
+        suit: card.suit,
+        highRank: plays[0],
+        lowRank: plays[1]
+      };
+    }
+  }
   if (ledSuit && card.suit !== ledSuit) {
     state.voids[playerIdx].add(ledSuit);
   }
@@ -279,6 +302,7 @@ export function applyCardPlay(state, playerIdx, cardId) {
     ok: true,
     card,
     ledSuit,
+    highLowSignal,
     trickComplete: state.currentTrick.length === 4
   };
 }

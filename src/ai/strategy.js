@@ -1,4 +1,4 @@
-import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybmoyl';
+import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybxe75';
 import {
   canOpenTrump,
   evaluateTrickWinner,
@@ -6,19 +6,21 @@ import {
   getLegalCards,
   getTeam,
   wouldTriggerAceBlock
-} from '../engine/rules.js?v=mxybmoyl';
+} from '../engine/rules.js?v=mxybxe75';
 import {
   getRemainingPlayersAfter,
   hasKnownCutThreat,
   isBossCard,
+  isPartnerSignaledVoid,
   isSafeAgainstOpponents,
   remainingUnseenInSuit
-} from './tracker.js?v=mxybmoyl';
+} from './tracker.js?v=mxybxe75';
 import {
   pickBestDiscard,
   pickBestLowLead,
-  pickBestStreakLead
-} from './heuristics.js?v=mxybmoyl';
+  pickBestStreakLead,
+  pickHighLowSignalCard
+} from './heuristics.js?v=mxybxe75';
 
 export function decideOpenTrump(state, settings, playerIdx) {
   if (!canOpenTrump(state, playerIdx)) {
@@ -213,6 +215,15 @@ export function chooseSmartCard(state, settings, playerIdx) {
     if (activeTrump && low.suit !== activeTrump && state.voids[partnerIdx].has(low.suit) && trumpsOut > 0 && !state.voids[partnerIdx].has(activeTrump)) {
       return { card: low, reason: `Lead ${cardText(low)}: your partner is known void in ${SUIT_NAME[low.suit]} and may cut with trump.` };
     }
+    if (isPartnerSignaledVoid(state, partnerIdx, low.suit) && (!activeTrump || (low.suit !== activeTrump && trumpsOut > 0 && !state.voids[partnerIdx].has(activeTrump)))) {
+      if (state.trumpRevealed || myTeam !== state.callingTeam) {
+        const goal = state.trumpRevealed ? 'cut with trump' : 'open Hidden Trump';
+        return {
+          card: low,
+          reason: `Optional read (not a rule): your partner played high-low in ${SUIT_NAME[low.suit]}, which often hints they're running out. Leading ${cardText(low)} may let them ${goal}.`
+        };
+      }
+    }
     if (!state.trumpRevealed) {
       if (myTeam !== state.callingTeam) {
         const suitCount = fullHand.filter(c => c.suit === low.suit).length;
@@ -387,6 +398,8 @@ export function chooseSmartCard(state, settings, playerIdx) {
           reason: `Every legal card beats your partner's ${cardText(currentWinner.card)}. Play ${cardText(forced)} to keep the lead cheaply.`
         };
       }
+      const signal = pickHighLowSignalCard(state, losingCards, playerIdx);
+      if (signal) return signal;
       const duck = pickBestDiscard(state, losingCards, playerIdx);
       return { card: duck, reason: `Your partner is winning with ${cardText(currentWinner.card)}. Play ${cardText(duck)} to conserve strength.` };
     }
@@ -469,7 +482,11 @@ export function chooseSmartCard(state, settings, playerIdx) {
     }
   }
 
-  // Subcase G: Cannot win (or chose to duck/conserve) -> Smart discard
+  // Subcase G: Cannot win (or chose to duck/conserve) -> Optional high-low signal or smart discard
+  if (winningCards.length === 0) {
+    const signal = pickHighLowSignalCard(state, losingCards, playerIdx);
+    if (signal) return signal;
+  }
   const discardPool = losingCards.length > 0 ? losingCards : legal;
   const discard = pickBestDiscard(state, discardPool, playerIdx);
   const discardNote = winningCards.length > 0

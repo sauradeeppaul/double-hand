@@ -8,10 +8,10 @@ import {
   SUIT_SYMBOL,
   cardText,
   playerVerb
-} from '../engine/constants.js?v=mxybmoyl';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxybmoyl';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxybmoyl';
-import { createCardHTML, renderPlayerHand } from './cards.js?v=mxybmoyl';
+} from '../engine/constants.js?v=mxybxe75';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxybxe75';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxybxe75';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=mxybxe75';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');
