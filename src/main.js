@@ -1,11 +1,11 @@
-import { TARGET_SCORE_OPTIONS } from './engine/constants.js?v=20261220a';
-import { createSettings, createState } from './engine/state.js?v=20261220a';
-import { createScheduler } from './game/scheduler.js?v=20261220a';
-import { createGameController } from './game/controller.js?v=20261220a';
-import { createUI } from './ui/feedback.js?v=20261220a';
-import { bindUIEvents } from './ui/events.js?v=20261220a';
+import { TARGET_SCORE_OPTIONS } from './engine/constants.js?v=mxyb1veq';
+import { createSettings, createState } from './engine/state.js?v=mxyb1veq';
+import { createScheduler } from './game/scheduler.js?v=mxyb1veq';
+import { createGameController } from './game/controller.js?v=mxyb1veq';
+import { createUI } from './ui/feedback.js?v=mxyb1veq';
+import { bindUIEvents } from './ui/events.js?v=mxyb1veq';
 
-const STORAGE_KEY = 'doubleHandOptions_v2';
+const STORAGE_KEY = 'doubleHandOptions_v3';
 
 function loadSavedSettings(settings) {
   try {

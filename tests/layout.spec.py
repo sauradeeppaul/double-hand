@@ -107,7 +107,7 @@ def verify_viewport(browser, base_url, vp):
             barHidden: document.getElementById('coach-bar').classList.contains('hidden'),
             btnText: document.getElementById('btn-coach').innerText.trim(),
             optChecked: document.getElementById('opt-coach-mode').checked,
-            saved: JSON.parse(window.localStorage.getItem('doubleHandOptions_v2') || '{}')
+            saved: JSON.parse(window.localStorage.getItem('doubleHandOptions_v3') || '{}')
         })"""
     )
     assert coach_off_state["barHidden"], f"{vp['name']}: #coach-bar should hide after clicking #btn-coach-hide"
@@ -149,13 +149,15 @@ def verify_viewport(browser, base_url, vp):
     for idx, card_rect in enumerate(initial_cards):
         assert not rects_overlap(trump_rect, card_rect), f"{vp['name']}: #trump-selector overlaps initial card {idx}"
 
-    # Pick Spades as Hidden Trump -> deals remaining 8 cards (13 total) and shows #slam-panel
-    page.click('[data-trump-suit="spades"]')
+    # Hide recommended card as Hidden Trump -> deals remaining 8 cards in 4+4 (12 playable + 1 hidden) and shows #slam-panel
+    page.click("#btn-hide-recommended")
     page.wait_for_selector("#slam-panel:not(.hidden)", timeout=10000)
-    page.wait_for_function("() => document.querySelectorAll('#player-hand .playing-card').length === 13", timeout=10000)
+    page.wait_for_function("() => document.querySelectorAll('#player-hand .playing-card').length === 12", timeout=10000)
     page.wait_for_timeout(150)
 
-    # 4. Check 13 Clean Sweep Prompt (#slam-panel) above full 13-card hand (critical on 375x667!)
+    assert page.inner_text("#cards-count-0").strip() == "12+1", f"{vp['name']}: expected '12+1' badge for caller"
+
+    # 4. Check 13 Clean Sweep Prompt (#slam-panel) above 12-card playable hand (critical on 375x667!)
     slam_rect = get_rect(page, "#slam-panel")
     assert_inside_viewport(slam_rect, vp, "#slam-panel")
     assert not rects_overlap(slam_rect, get_rect(page, "#coach-bar")), f"{vp['name']}: #slam-panel overlaps #coach-bar"
@@ -164,7 +166,7 @@ def verify_viewport(browser, base_url, vp):
         "#player-hand .playing-card",
         "els => els.map(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; })",
     )
-    assert len(slam_hand_cards) == 13, f"{vp['name']}: expected 13 cards during slam13 prompt"
+    assert len(slam_hand_cards) == 12, f"{vp['name']}: expected 12 playable cards during slam13 prompt"
     for idx, card_rect in enumerate(slam_hand_cards):
         assert_inside_viewport(card_rect, vp, f"slam13 card {idx}")
         assert not rects_overlap(slam_rect, card_rect), f"{vp['name']}: #slam-panel overlaps card {idx} ({slam_rect} vs {card_rect})"
@@ -177,7 +179,7 @@ def verify_viewport(browser, base_url, vp):
     )
     page.wait_for_timeout(150)
 
-    # 5. Check zero viewport overflow and full 13-card hand geometry
+    # 5. Check zero viewport overflow and full 12-card playable hand geometry
     overflow = page.evaluate(
         "() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth, scrollH: document.documentElement.scrollHeight, innerH: window.innerHeight })"
     )
@@ -188,13 +190,13 @@ def verify_viewport(browser, base_url, vp):
         "#player-hand .playing-card",
         "els => els.map(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; })",
     )
-    assert len(hand_cards) == 13, f"{vp['name']}: expected 13 cards, got {len(hand_cards)}"
+    assert len(hand_cards) == 12, f"{vp['name']}: expected 12 playable cards, got {len(hand_cards)}"
     for idx, card_rect in enumerate(hand_cards):
         assert_inside_viewport(card_rect, vp, f"hand card {idx}")
 
     distinct_tops = sorted({round(c["top"] / 10) for c in hand_cards})
     if vp["mode"] == "portrait":
-        assert len(distinct_tops) == 2, f"{vp['name']}: expected 2 tucked rows for 13 cards, got tops {distinct_tops}"
+        assert len(distinct_tops) == 2, f"{vp['name']}: expected 2 tucked rows for 12 cards, got tops {distinct_tops}"
         rows = {}
         for c in hand_cards:
             rows.setdefault(round(c["top"] / 10), []).append(c)
@@ -316,10 +318,10 @@ def verify_viewport(browser, base_url, vp):
         Path(CAPTURE_DIR).mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(Path(CAPTURE_DIR) / f"{vp['name']}.png"))
 
-    # 8. Live 1-tap play sanity check: play the hinted card and verify trick progresses cleanly
+    # 8. Live 1-tap play sanity check: play the hinted card and verify trick progresses cleanly (12 -> 11)
     page.click("#player-hand .playing-card.hinted")
     page.wait_for_function(
-        "() => document.querySelectorAll('#player-hand .playing-card').length === 12",
+        "() => document.querySelectorAll('#player-hand .playing-card').length === 11",
         timeout=5000,
     )
 

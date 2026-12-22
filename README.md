@@ -3,11 +3,12 @@
 Play **Double Hand (Double Sir)** free in your browser: **https://doublehand.sauradeep.com/**
 
 A 4-player partnership trick-taking card game featuring:
-- **Point Calling (8–13)** on a 5-card split deal, plus a post-deal **13 Clean Sweep** override (±26 points)
-- **Hidden Trump (*Rang*)** & tactical **Open Trump** reveal
-- **The Double Hand rule:** the same player must win **2 tricks in a row** to sweep the unclaimed pile (13th trick sweeps remaining)
-- **Smart AI** teammates and opponents with a live **Coach** and **Hint** button
-- **Configurable house rules:** No Pick-Up with an Ace, CCW/CW direction, AI speed, and 52 / 70 / 100 match targets
+- **5 + 4 + 4 split deal & Point Calling (8–13)**, plus a post-deal **13 Clean Sweep** override (±26 points)
+- **Physically Hidden Trump card (*Rang*):** the Caller sets aside 1 card face-down (playing 12 cards until revealed); any void player—including the Caller—may tap **Open Trump**
+- **No sweeps before reveal:** neither team sweeps on 2 in a row while Trump stays hidden; if Trump stays hidden through Trick 12, the Caller's team automatically wins the round
+- **Double Hand rule (after reveal):** the same player must win **2 tricks in a row** to sweep the unclaimed pile (13th trick sweeps remaining)
+- **Smart AI** with Team A suit balancing, Team B suit draining, live **Coach**, and **Hint** button
+- **Configurable house rules:** No Pick-Up with an Ace, CCW/CW direction, AI speed, and **42** / 52 / 70 match targets
 
 Read the full rules and strategy guide at **https://doublehand.sauradeep.com/how-to-play/**.
 

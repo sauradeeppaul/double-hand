@@ -1,12 +1,12 @@
-import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=20261220a';
-import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=20261220a';
+import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyb1veq';
+import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=mxyb1veq';
 import {
   unseenHigherCount,
   remainingUnseenInSuit,
   isBossCard,
   hasKnownCutThreat,
   isSafeAgainstOpponents
-} from './tracker.js?v=20261220a';
+} from './tracker.js?v=mxyb1veq';
 
 export function pickBestDiscard(state, cards, playerIdx) {
   const knownTrump = getKnownTrump(state, playerIdx);
@@ -83,6 +83,8 @@ export function pickBestLowLead(state, cards, playerIdx) {
   const scored = pool.map(card => {
     const suitCards = fullHand.filter(c => c.suit === card.suit).sort((a, b) => b.rank - a.rank);
     const othersInSuit = suitCards.filter(c => c.id !== card.id);
+    const playedCount = state.playedBySuit[card.suit].size;
+    const unseenInSuit = remainingUnseenInSuit(state, card.suit, playerIdx);
     let score = card.rank;
 
     if (isBossCard(state, card, playerIdx)) score += 26;
@@ -107,11 +109,24 @@ export function pickBestLowLead(state, cards, playerIdx) {
       score += 14;
     }
 
-    // Defenders while trump is hidden aggressively lead weak short suits to void themselves
-    if (suitCards[0].rank <= 10 && suitCards.length === 1) {
-      score -= isDefenderWhileHidden ? 10 : 5;
-    } else if (suitCards[0].rank <= 10 && suitCards.length === 2) {
-      score -= isDefenderWhileHidden ? 5 : 2;
+    if (!state.trumpRevealed) {
+      if (isDefenderWhileHidden) {
+        // Team B (Defenders): drain depleted suits repeatedly and empty own short suits to force a void & reveal Rang
+        if (state.lastLedSuit === card.suit) score -= 9;
+        score -= Math.min(playedCount, 12) * 1.4;
+        if (unseenInSuit <= 5) score -= 6;
+        if (suitCards[0].rank <= 10 && suitCards.length === 1) score -= 10;
+        else if (suitCards[0].rank <= 10 && suitCards.length === 2) score -= 5;
+      } else {
+        // Team A (Caller & Partner): balance suits across tricks to avoid hitting 3 rounds (~13/4) and causing voids
+        if (state.lastLedSuit === card.suit) score += 12;
+        score += Math.min(playedCount, 12) * 1.6;
+        score -= Math.min(unseenInSuit, 12) * 0.6;
+        if (suitCards.length === 1) score += 8; // Avoid emptying a suit unnecessarily
+      }
+    } else {
+      if (suitCards[0].rank <= 10 && suitCards.length === 1) score -= 5;
+      else if (suitCards[0].rank <= 10 && suitCards.length === 2) score -= 2;
     }
 
     return { card, score };
@@ -169,13 +184,25 @@ export function pickBestStreakLead(state, settings, legal, playerIdx) {
     }
   }
 
-  // Caller bonus: if trump is still hidden and we have a boss hidden-trump winner, leading it BOTH sweeps the pile AND drains opponents' hidden trumps!
+  // While trump is still hidden, neither team can sweep yet — focus on holding control without exposing trump
+  if (!state.trumpRevealed) {
+    if (safeNonBlockedSide.length > 0) {
+      safeNonBlockedSide.sort((a, b) => b.unseenInSuit - a.unseenInSuit || b.c.rank - a.c.rank);
+      const pick = safeNonBlockedSide[0].c;
+      return {
+        card: pick,
+        reason: `Lead your boss ${cardText(pick)} to keep the lead (remember: piles don't sweep until Hidden Trump is opened!).`
+      };
+    }
+  }
+
+  // Caller bonus: if trump is still hidden and we have no safe side boss, a boss hidden-trump card keeps control
   if (!state.trumpRevealed && playerIdx === state.trumpCaller && safeNonBlockedTrump.length > 0) {
     safeNonBlockedTrump.sort((a, b) => b.c.rank - a.c.rank);
     const pick = safeNonBlockedTrump[0].c;
     return {
       card: pick,
-      reason: `Lead ${cardText(pick)} from your hidden Trump suit to sweep ${state.unclaimedPile + 1} tricks while secretly draining opponents' trumps!`
+      reason: `Lead ${cardText(pick)} from your hidden Trump suit to keep control while Rang stays secret.`
     };
   }
 

@@ -1,11 +1,25 @@
-import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=20261220a';
+import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=mxyb1veq';
+
+function callerKnowsHiddenCard(state, playerIdx, suit, rank) {
+  return (
+    playerIdx === state.trumpCaller
+    && !state.trumpRevealed
+    && state.hiddenTrumpCard
+    && state.hiddenTrumpCard.suit === suit
+    && state.hiddenTrumpCard.rank === rank
+  );
+}
 
 export function unseenHigherCount(state, card, playerIdx) {
   const played = state.playedBySuit[card.suit];
   const myHand = state.hands[playerIdx];
   let count = 0;
   for (let r = card.rank + 1; r <= 14; r++) {
-    if (!played.has(r) && !myHand.some(c => c.suit === card.suit && c.rank === r)) {
+    if (
+      !played.has(r)
+      && !myHand.some(c => c.suit === card.suit && c.rank === r)
+      && !callerKnowsHiddenCard(state, playerIdx, card.suit, r)
+    ) {
       count += 1;
     }
   }
@@ -18,7 +32,11 @@ export function remainingUnseenInSuit(state, suit, playerIdx) {
   const myHand = state.hands[playerIdx];
   let count = 0;
   for (let r = 2; r <= 14; r++) {
-    if (!played.has(r) && !myHand.some(c => c.suit === suit && c.rank === r)) {
+    if (
+      !played.has(r)
+      && !myHand.some(c => c.suit === suit && c.rank === r)
+      && !callerKnowsHiddenCard(state, playerIdx, suit, r)
+    ) {
       count += 1;
     }
   }

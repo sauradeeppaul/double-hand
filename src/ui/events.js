@@ -24,6 +24,11 @@ export function bindUIEvents({ controller, ui }, doc = document) {
     passBtn.addEventListener('click', () => controller.passBid());
   }
 
+  const hideRecBtn = doc.getElementById('btn-hide-recommended');
+  if (hideRecBtn) {
+    hideRecBtn.addEventListener('click', () => controller.hideRecommendedTrumpCard());
+  }
+
   for (const btn of doc.querySelectorAll('[data-trump-suit]')) {
     btn.addEventListener('click', () => controller.selectTrump(btn.dataset.trumpSuit));
   }
@@ -69,6 +74,6 @@ export function bindUIEvents({ controller, ui }, doc = document) {
   doc.getElementById('player-hand').addEventListener('click', (event) => {
     const cardEl = event.target.closest('.playing-card[data-card-id]');
     if (!cardEl) return;
-    controller.playCard(0, cardEl.dataset.cardId);
+    controller.onHandCardClick(cardEl.dataset.cardId);
   });
 }

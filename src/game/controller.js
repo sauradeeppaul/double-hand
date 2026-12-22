@@ -7,14 +7,14 @@ import {
   SUIT_SYMBOL,
   TEAM_NAMES,
   cardText
-} from '../engine/constants.js?v=20261220a';
+} from '../engine/constants.js?v=mxyb1veq';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=20261220a';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=20261220a';
+} from '../engine/deck.js?v=mxyb1veq';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxyb1veq';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -23,13 +23,14 @@ import {
   finishRoundState,
   getMinNextBid,
   getTeam,
+  hideTrumpCard,
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=20261220a';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=20261220a';
-import { chooseAITrump } from '../ai/trump.js?v=20261220a';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=20261220a';
+} from '../engine/rules.js?v=mxyb1veq';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxyb1veq';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxyb1veq';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxyb1veq';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -149,15 +150,15 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       state.busy = false;
       ui.renderAll(state, settings);
       ui.setCoach(
-        `You won the call at ${bid} tricks! Pick your Hidden Trump (Rang)—it acts like a regular suit until someone void opens it.`
+        `You won the call at ${bid} tricks! Tap 1 card from your 5 cards to hide face-down as Trump (Rang)—you'll play with 12 until it opens.`
       );
     } else {
       state.busy = true;
       ui.renderAll(state, settings);
-      ui.setCoach(`${PLAYER_NAMES[winner]} won the call at ${bid} and is placing the Hidden Trump...`);
+      ui.setCoach(`${PLAYER_NAMES[winner]} won the call at ${bid} and is hiding 1 card face-down as Trump...`);
       if (!(await scheduler.wait(600, expectedToken))) return;
-      const aiSuit = chooseAITrump(state.hands[winner], settings);
-      await selectTrump(aiSuit, true, expectedToken);
+      const aiCard = chooseAITrumpCard(state.hands[winner], settings);
+      await selectTrumpCard(aiCard.id, true, expectedToken);
     }
   }
 
@@ -170,7 +171,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
   }
 
   // ===========================================================================
-  // PHASE 2 & 3: PLACE HIDDEN TRUMP, DEAL REMAINING 8 CARDS, & 13 CLEAN SWEEP
+  // PHASE 2 & 3: HIDE 1 TRUMP CARD, DEAL 4 + 4 CARDS, & 13 CLEAN SWEEP
   // ===========================================================================
   function getTurnOrderFrom(startPlayer) {
     const order = [];
@@ -182,25 +183,25 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     return order;
   }
 
-  async function selectTrump(suit, fromAI = false, expectedToken = scheduler.getToken()) {
-    if (!SUITS.includes(suit)) return;
+  async function selectTrumpCard(cardId, fromAI = false, expectedToken = scheduler.getToken()) {
     if ((state.phase !== 'chooseTrump' && state.phase !== 'chooseTrump13') || state.trump !== null) return;
     if (!fromAI && state.busy) return;
     if (!scheduler.isCurrent(expectedToken)) return;
 
+    const caller = state.trumpCaller;
+    const hideRes = hideTrumpCard(state, caller, cardId);
+    if (!hideRes.ok) return;
+
     const token = expectedToken;
     const isPost13 = state.phase === 'chooseTrump13';
     state.busy = true;
-    state.trump = suit;
-    state.trumpRevealed = false;
-    state.trumpRevealedBy = null;
-    state.mustPlayTrumpPlayer = null;
+    state.hintCardId = null;
     sortHandsForVisibility(state);
 
-    if (state.trumpCaller === 0) {
-      ui.showToast(`You hid ${SUIT_NAME[suit]} ${SUIT_SYMBOL[suit]} as Trump!`);
+    if (caller === 0) {
+      ui.showToast(`You hid ${cardText(hideRes.card)} face-down as Trump!`);
     } else {
-      ui.showToast(`${PLAYER_SHORT[state.trumpCaller]} placed the Hidden Trump!`);
+      ui.showToast(`${PLAYER_SHORT[caller]} hid 1 card face-down as Trump!`);
     }
 
     if (isPost13) {
@@ -211,7 +212,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     }
 
     state.phase = 'dealing8';
-    ui.setCoach('Hidden Trump is placed! Dealing the remaining 8 cards in two batches of 4...');
+    ui.setCoach('Hidden Trump card set aside! Dealing the remaining 8 cards in two batches of 4 (5 + 4 + 4)...');
     ui.renderAll(state, settings);
 
     if (!(await scheduler.wait(500, token))) return;
@@ -227,6 +228,22 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     }
 
     await enterPostDealCleanSweepCheck(token);
+  }
+
+  // Fallback helper: hide the lowest card of the requested suit
+  async function selectTrump(suit, fromAI = false, expectedToken = scheduler.getToken()) {
+    if (!SUITS.includes(suit)) return;
+    const caller = state.trumpCaller;
+    const candidates = state.hands[caller].filter(c => c.suit === suit).sort((a, b) => a.rank - b.rank);
+    if (candidates.length === 0) return;
+    await selectTrumpCard(candidates[0].id, fromAI, expectedToken);
+  }
+
+  function hideRecommendedTrumpCard() {
+    if ((state.phase !== 'chooseTrump' && state.phase !== 'chooseTrump13') || state.trumpCaller !== 0 || state.busy) return;
+    const rec = chooseAITrumpCard(state.hands[0], settings);
+    if (!rec) return;
+    return selectTrumpCard(rec.id, false);
   }
 
   async function enterPostDealCleanSweepCheck(token = scheduler.getToken()) {
@@ -248,7 +265,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.busy = false;
     ui.renderAll(state, settings);
     ui.setCoach(
-      `All 13 cards dealt! Start with ${PLAYER_SHORT[state.trumpCaller]}'s call of ${state.bid}, or call 13 Clean Sweep (±26 pts) to place Trump.`
+      `All 13 cards dealt! Start with ${PLAYER_SHORT[state.trumpCaller]}'s call of ${state.bid}, or call 13 Clean Sweep (±26 pts) to hide your own Trump card.`
     );
   }
 
@@ -259,7 +276,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.currentTurn = aiIdx;
     sortHandsForVisibility(state);
     ui.showBanner(`${PLAYER_SHORT[aiIdx]} CALLS 13 CLEAN SWEEP!`, getTeam(aiIdx) === 0);
-    ui.setCoach(`${PLAYER_NAMES[aiIdx]} called 13 Clean Sweep (±26 pts) and is placing Hidden Trump!`);
+    ui.setCoach(`${PLAYER_NAMES[aiIdx]} called 13 Clean Sweep (±26 pts) and is hiding 1 card face-down as Trump!`);
     ui.renderAll(state, settings);
     if (!(await scheduler.wait(900, token))) return;
     await selectTrump(bestSuit, true, token);
@@ -273,7 +290,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.busy = false;
     sortHandsForVisibility(state);
     ui.showBanner('13 CLEAN SWEEP CALLED!', true);
-    ui.setCoach('You called 13 Clean Sweep (±26 pts)! Choose your Hidden Trump (Rang) using all 13 cards.');
+    ui.setCoach('You called 13 Clean Sweep (±26 pts)! Tap 1 card from your 13 cards to hide face-down as Trump.');
     ui.renderAll(state, settings);
   }
 
@@ -324,21 +341,29 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     sortHandsForVisibility(state);
     const suitLabel = `${SUIT_NAME[res.trump]} ${SUIT_SYMBOL[res.trump]}`;
+    const cardLabel = res.returnedCard ? ` (${cardText(res.returnedCard)})` : '';
     ui.showBanner(`TRUMP OPENED: ${suitLabel}!`, getTeam(playerIdx) === 0);
-    ui.showToast(`${PLAYER_SHORT[playerIdx]} opened Hidden Trump: ${suitLabel}!`);
+    ui.showToast(`${PLAYER_SHORT[playerIdx]} opened Hidden Trump: ${suitLabel}${cardLabel}!`);
 
     if (playerIdx === 0) {
       ui.setCoach(
         res.hasTrumpToPlay
-          ? `Hidden Trump is ${suitLabel}! Since you opened it, you must play a ${SUIT_NAME[res.trump]} card on this trick.`
-          : `Hidden Trump is ${suitLabel}! You hold no ${SUIT_NAME[res.trump]} cards, so discard any card.`
+          ? `Hidden Trump is ${suitLabel}${cardLabel}! Since you opened it, you must play a ${SUIT_NAME[res.trump]} card on this trick.`
+          : `Hidden Trump is ${suitLabel}${cardLabel}! You hold no ${SUIT_NAME[res.trump]} cards, so discard any card.`
       );
     } else {
-      ui.setCoach(`${PLAYER_NAMES[playerIdx]} opened Hidden Trump: ${suitLabel}!`);
+      ui.setCoach(`${PLAYER_NAMES[playerIdx]} opened Hidden Trump: ${suitLabel}${cardLabel}!`);
     }
 
     ui.renderAll(state, settings);
     return true;
+  }
+
+  function onHandCardClick(cardId) {
+    if ((state.phase === 'chooseTrump' || state.phase === 'chooseTrump13') && state.trumpCaller === 0 && state.trump === null) {
+      return selectTrumpCard(cardId, false);
+    }
+    return playCard(0, cardId, false);
   }
 
   async function playCard(playerIdx, cardId, fromAI = false) {
@@ -407,6 +432,17 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     const outcome = resolveTrickOutcome(state, settings);
     const { winner, winCard, winTeam } = outcome;
 
+    if (outcome.type === 'hiddenWin') {
+      const { callerTeam } = outcome;
+      ui.showBanner(`TRUMP STAYED HIDDEN! ${TEAM_NAMES[callerTeam].toUpperCase()} WINS!`, callerTeam === 0);
+      ui.setCoach(
+        `Trick 12 complete with Hidden Trump still unrevealed—${TEAM_NAMES[callerTeam]} automatically win the round!`
+      );
+      if (!(await scheduler.wait(2100, token))) return;
+      finishRound();
+      return;
+    }
+
     if (outcome.type === 'final13') {
       const { swept } = outcome;
       ui.showBanner(`13TH TRICK! ${PLAYER_SHORT[winner]} sweeps ${swept}!`, winTeam === 0);
@@ -418,7 +454,12 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       return;
     }
 
-    if (outcome.type === 'aceBlocked') {
+    if (outcome.type === 'hiddenStreak') {
+      ui.showToast(`Trump is hidden—no sweep yet! (${outcome.pileAfter} in pile)`);
+      ui.setCoach(
+        `${PLAYER_NAMES[winner]} won ${outcome.streakCount} in a row, but Trump is still hidden! The ${outcome.pileAfter}-trick pile stays unclaimed until Rang is opened.`
+      );
+    } else if (outcome.type === 'aceBlocked') {
       ui.showToast(`Ace Block! ${PLAYER_SHORT[winner]} won with an Ace—pile stays!`);
       ui.setCoach(
         `House Rule (No Ace Pick-Up): ${PLAYER_NAMES[winner]} won with ${cardText(winCard)}, so the ${outcome.pileAfter}-trick pile stays! They keep the lead and streak until a non-Ace win.`
@@ -442,7 +483,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
         );
       } else {
         ui.setCoach(
-          `${PLAYER_NAMES[winner]} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile—1 more win to sweep!`
+          `${PLAYER_NAMES[winner]} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile${state.trumpRevealed ? '—1 more win to sweep!' : ' (no sweeps until Trump opens).'}`
         );
       }
     }
@@ -482,10 +523,14 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     }
 
     if ((state.phase === 'chooseTrump' || state.phase === 'chooseTrump13') && state.trumpCaller === 0) {
-      const suit = chooseAITrump(state.hands[0], settings);
-      showHintFeedback(
-        `💡 Hint: Hide ${SUIT_NAME[suit]} ${SUIT_SYMBOL[suit]} as your Trump (Rang)—it gives you your strongest length and high-card control.`
-      );
+      const recCard = chooseAITrumpCard(state.hands[0], settings);
+      if (recCard) {
+        state.hintCardId = recCard.id;
+        ui.renderPlayerHand(state);
+        showHintFeedback(
+          `💡 Hint: Hide ${cardText(recCard)} face-down as Trump (${SUIT_NAME[recCard.suit]} ${SUIT_SYMBOL[recCard.suit]})—it sets your strongest trump suit while keeping your high cards playable.`
+        );
+      }
       return;
     }
 
@@ -549,6 +594,9 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     submitBid,
     passBid,
     selectTrump,
+    selectTrumpCard,
+    hideRecommendedTrumpCard,
+    onHandCardClick,
     callCleanSweep13,
     declineCleanSweep13,
     openTrump,

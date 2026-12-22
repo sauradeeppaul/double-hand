@@ -4,7 +4,7 @@ import {
   MAX_BID,
   MIN_BID,
   PLAYER_NAMES
-} from './constants.js?v=20261220a';
+} from './constants.js?v=mxyb1veq';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;
@@ -96,7 +96,35 @@ export function applyAuctionAction(state, playerIdx, action) {
   return { ok: false, reason: 'unknown_action' };
 }
 
+export function returnHiddenTrumpCard(state) {
+  if (!state.hiddenTrumpCard) return null;
+  const card = state.hiddenTrumpCard;
+  state.hands[state.trumpCaller].push(card);
+  state.hiddenTrumpCard = null;
+  return card;
+}
+
+export function hideTrumpCard(state, playerIdx, cardId) {
+  if (playerIdx !== state.trumpCaller) {
+    return { ok: false, reason: 'not_caller' };
+  }
+  const hand = state.hands[playerIdx];
+  const idx = hand.findIndex(c => c.id === cardId);
+  if (idx === -1) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const [card] = hand.splice(idx, 1);
+  state.hiddenTrumpCard = card;
+  state.trump = card.suit;
+  state.trumpRevealed = false;
+  state.trumpRevealedBy = null;
+  state.mustPlayTrumpPlayer = null;
+  return { ok: true, card, trump: card.suit };
+}
+
 export function applyCleanSweepCall(state, playerIdx) {
+  // Return the previous Caller's hidden card to their hand before transferring Caller role
+  returnHiddenTrumpCard(state);
   state.bid = MAX_BID;
   state.cleanSweepCalled = true;
   state.bidding.highBid = MAX_BID;
@@ -105,6 +133,7 @@ export function applyCleanSweepCall(state, playerIdx) {
   state.trumpCaller = playerIdx;
   state.callingTeam = getTeam(playerIdx);
   state.trump = null;
+  state.hiddenTrumpCard = null;
   state.trumpRevealed = false;
   state.trumpRevealedBy = null;
   state.mustPlayTrumpPlayer = null;
@@ -130,6 +159,7 @@ export function revealHiddenTrump(state, playerIdx) {
   }
   const ledSuit = state.currentTrick[0].card.suit;
   state.voids[playerIdx].add(ledSuit);
+  const returnedCard = returnHiddenTrumpCard(state);
   state.trumpRevealed = true;
   state.trumpRevealedBy = playerIdx;
   state.mustPlayTrumpPlayer = playerIdx;
@@ -139,6 +169,7 @@ export function revealHiddenTrump(state, playerIdx) {
   return {
     ok: true,
     trump: state.trump,
+    returnedCard,
     revealedBy: playerIdx,
     hasTrumpToPlay
   };
@@ -226,6 +257,9 @@ export function applyCardPlay(state, playerIdx, cardId) {
   }
 
   const [card] = hand.splice(cardIdx, 1);
+  if (!ledSuit) {
+    state.lastLedSuit = card.suit;
+  }
   state.playedBySuit[card.suit].add(card.rank);
   if (ledSuit && card.suit !== ledSuit) {
     state.voids[playerIdx].add(ledSuit);
@@ -257,8 +291,22 @@ export function resolveTrickOutcome(state, settings) {
   state.tricksPlayed += 1;
   state.unclaimedPile += 1;
 
+  const is12thHidden = state.tricksPlayed === 12 && !state.trumpRevealed;
   const is13th = state.tricksPlayed === 13;
   const isDoubleHand = state.streakPlayer === winner;
+
+  if (is12thHidden) {
+    // Caller physically hid 1 card (12 playable cards) and kept Trump hidden all round -> Caller's team auto-wins!
+    const callerTeam = state.callingTeam ?? getTeam(state.trumpCaller);
+    const swept = state.unclaimedPile;
+    state.teamTricks[callerTeam] += swept;
+    state.unclaimedPile = 0;
+    state.streakPlayer = null;
+    state.streakCount = 0;
+    state.aceBlocked = false;
+    state.endedHidden = true;
+    return { type: 'hiddenWin', winner, winCard, winTeam, swept, callerTeam };
+  }
 
   if (is13th) {
     const swept = state.unclaimedPile;
@@ -271,6 +319,21 @@ export function resolveTrickOutcome(state, settings) {
   }
 
   if (isDoubleHand) {
+    // Neither team can sweep on 2 consecutive tricks while Hidden Trump is still unrevealed
+    if (!state.trumpRevealed) {
+      state.streakPlayer = winner;
+      state.streakCount = Math.max(2, state.streakCount + 1);
+      state.aceBlocked = false;
+      return {
+        type: 'hiddenStreak',
+        winner,
+        winCard,
+        winTeam,
+        pileAfter: state.unclaimedPile,
+        streakCount: state.streakCount
+      };
+    }
+
     // House Rule: No Pick-Up with an Ace
     if (settings.noAcePickup && winCard.rank === 14) {
       state.streakPlayer = winner;
@@ -320,7 +383,8 @@ export function finishRoundState(state, settings = {}) {
   const bid = state.bid || MIN_BID;
   // Only the post-deal override is worth +/-26; a plain 13 call in the auction scores +/-13.
   const isCleanSweepBid = Boolean(state.cleanSweepCalled);
-  const bidMade = callerTricks >= bid;
+  const endedHidden = Boolean(state.endedHidden);
+  const bidMade = endedHidden ? true : callerTricks >= bid;
 
   const stake = isCleanSweepBid ? CLEAN_SWEEP_POINTS : bid;
   const scoreDelta = bidMade ? stake : -stake;
@@ -355,6 +419,7 @@ export function finishRoundState(state, settings = {}) {
     callerPlayer: state.trumpCaller,
     bid,
     isCleanSweepBid,
+    endedHidden,
     bidMade,
     scoreDelta,
     matchScore: [...state.matchScore],
@@ -363,6 +428,7 @@ export function finishRoundState(state, settings = {}) {
     winnerTeam,
     isCleanSweep,
     trumpSuit: state.trump,
+    hiddenTrumpCard: state.hiddenTrumpCard,
     trumpWasRevealed: state.trumpRevealed,
     dealerNote
   };

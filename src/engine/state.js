@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=20261220a';
+import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxyb1veq';
 
 export function createSettings() {
   return {
@@ -45,9 +45,12 @@ export function createState() {
     bidding: createAuctionState(0),
     roundDirection: 'ccw', // Locked per round so mid-round direction toggles never break turn order
     trump: null,
+    hiddenTrumpCard: null, // Physical card removed from Caller's hand until trump is revealed
     trumpRevealed: false,
     trumpRevealedBy: null,
     mustPlayTrumpPlayer: null,
+    lastLedSuit: null,
+    endedHidden: false,
     deck: [],
     hands: [[], [], [], []],
     playedBySuit: createEmptyPlayedBySuit(),
@@ -91,9 +94,12 @@ export function resetRoundState(state, settings, firstBidder, deck) {
   state.cleanSweepCalled = false;
   state.bidding = createAuctionState(firstBidder);
   state.trump = null;
+  state.hiddenTrumpCard = null;
   state.trumpRevealed = false;
   state.trumpRevealedBy = null;
   state.mustPlayTrumpPlayer = null;
+  state.lastLedSuit = null;
+  state.endedHidden = false;
   state.deck = deck;
   state.hands = [[], [], [], []];
   state.playedBySuit = createEmptyPlayedBySuit();

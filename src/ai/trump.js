@@ -1,4 +1,4 @@
-import { SUITS } from '../engine/constants.js?v=20261220a';
+import { SUITS } from '../engine/constants.js?v=mxyb1veq';
 
 export function chooseAITrump(hand, settings = {}) {
   const lengthBonus = [-100, 4, 16, 28, 42, 58, 74, 90, 108, 126, 144, 162, 180, 200];
@@ -39,4 +39,13 @@ export function chooseAITrump(hand, settings = {}) {
     }
   }
   return bestSuit;
+}
+
+export function chooseAITrumpCard(hand, settings = {}) {
+  const suit = chooseAITrump(hand, settings);
+  const candidates = hand
+    .filter(c => c.suit === suit)
+    .sort((a, b) => a.rank - b.rank);
+  // Hide the lowest card of the chosen trump suit so high cards stay playable while trump is hidden
+  return candidates[0] || hand[0] || null;
 }

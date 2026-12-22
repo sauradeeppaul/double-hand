@@ -46,8 +46,8 @@ export const RANK_LABEL = {
 export const MIN_BID = 8;
 export const MAX_BID = 13;
 export const CLEAN_SWEEP_POINTS = 26;
-export const DEFAULT_TARGET_SCORE = 70;
-export const TARGET_SCORE_OPTIONS = [52, 70, 100];
+export const DEFAULT_TARGET_SCORE = 42;
+export const TARGET_SCORE_OPTIONS = [42, 52, 70];
 
 export function cardText(card) {
   return `${RANK_LABEL[card.rank]}${SUIT_SYMBOL[card.suit]}`;

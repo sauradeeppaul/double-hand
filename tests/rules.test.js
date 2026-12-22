@@ -365,18 +365,83 @@ test('scheduler cancels stale startNewMatch and drives auction -> hidden trump -
   assert.equal(state.trumpCaller, 0);
   assert.equal(state.bid, 12);
 
-  controller.selectTrump('spades');
+  const chosenCard = state.hands[0][0];
+  controller.selectTrumpCard(chosenCard.id);
   controller.selectTrump('hearts'); // duplicate ignored
   await new Promise(r => setTimeout(r, 35));
 
-  assert.equal(state.trump, 'spades');
+  assert.equal(state.trump, chosenCard.suit);
+  assert.equal(state.hiddenTrumpCard.id, chosenCard.id);
   assert.equal(state.trumpRevealed, false);
   assert.equal(state.phase, 'slam13');
-  for (let p = 0; p < 4; p++) {
+  assert.equal(state.hands[0].length, 12);
+  for (let p = 1; p < 4; p++) {
     assert.equal(state.hands[p].length, 13);
   }
 
   await controller.declineCleanSweep13();
   await new Promise(r => setTimeout(r, 25));
   assert.equal(state.phase, 'playing');
+});
+
+test('hidden trump rules: no sweep before reveal, Trick 12 auto-win, Clean Sweep returns hidden card, and default target 42', () => {
+  const settings = createSettings();
+  assert.equal(settings.targetScore, 42);
+
+  // 1. Neither team can sweep on 2 consecutive tricks while Trump is hidden
+  const state = createState();
+  state.trumpCaller = 0;
+  state.callingTeam = 0;
+  state.bid = 9;
+  state.trump = 'spades';
+  state.hiddenTrumpCard = { suit: 'spades', rank: 2, id: 'spades-2' };
+  state.trumpRevealed = false;
+  state.hands[0] = [{ suit: 'hearts', rank: 14, id: 'hearts-14' }];
+  state.currentTrick = [
+    { player: 0, card: { suit: 'hearts', rank: 14, id: 'hearts-14' }, trumpActive: false },
+    { player: 1, card: { suit: 'hearts', rank: 2, id: 'hearts-2' }, trumpActive: false },
+    { player: 2, card: { suit: 'hearts', rank: 3, id: 'hearts-3' }, trumpActive: false },
+    { player: 3, card: { suit: 'hearts', rank: 4, id: 'hearts-4' }, trumpActive: false }
+  ];
+  state.streakPlayer = 0;
+  state.streakCount = 1;
+  state.unclaimedPile = 1;
+  const out = resolveTrickOutcome(state, settings);
+  assert.equal(out.type, 'hiddenStreak');
+  assert.equal(state.unclaimedPile, 2);
+  assert.equal(state.teamTricks[0], 0);
+  assert.equal(state.streakCount, 2);
+
+  // 2. Clean Sweep override returns previous Caller's hidden card back to their hand
+  applyCleanSweepCall(state, 1);
+  assert.equal(state.hiddenTrumpCard, null);
+  assert.equal(state.hands[0].some(c => c.id === 'spades-2'), true);
+  assert.equal(state.trumpCaller, 1);
+
+  // 3. Trick 12 ending with Trump still hidden auto-wins for Caller's team (+call)
+  const hState = createState();
+  hState.trumpCaller = 2;
+  hState.callingTeam = 0;
+  hState.bid = 10;
+  hState.trump = 'clubs';
+  hState.hiddenTrumpCard = { suit: 'clubs', rank: 3, id: 'clubs-3' };
+  hState.trumpRevealed = false;
+  hState.tricksPlayed = 11;
+  hState.unclaimedPile = 5;
+  hState.teamTricks = [2, 4];
+  hState.currentTrick = [
+    { player: 1, card: { suit: 'diamonds', rank: 14, id: 'diamonds-14' }, trumpActive: false },
+    { player: 2, card: { suit: 'diamonds', rank: 2, id: 'diamonds-2' }, trumpActive: false },
+    { player: 3, card: { suit: 'diamonds', rank: 3, id: 'diamonds-3' }, trumpActive: false },
+    { player: 0, card: { suit: 'diamonds', rank: 4, id: 'diamonds-4' }, trumpActive: false }
+  ];
+  const hOut = resolveTrickOutcome(hState, settings);
+  assert.equal(hOut.type, 'hiddenWin');
+  assert.equal(hState.endedHidden, true);
+  const summary = finishRoundState(hState, settings);
+  assert.equal(summary.endedHidden, true);
+  assert.equal(summary.bidMade, true);
+  assert.equal(summary.scoreDelta, 10);
+  assert.equal(summary.targetScore, 42);
+  assert.equal(summary.hiddenTrumpCard.id, 'clubs-3');
 });

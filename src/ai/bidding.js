@@ -5,9 +5,9 @@ import {
   SUITS,
   SUIT_NAME,
   SUIT_SYMBOL
-} from '../engine/constants.js?v=20261220a';
-import { getMinNextBid, getTeam } from '../engine/rules.js?v=20261220a';
-import { chooseAITrump } from './trump.js?v=20261220a';
+} from '../engine/constants.js?v=mxyb1veq';
+import { getMinNextBid, getTeam } from '../engine/rules.js?v=mxyb1veq';
+import { chooseAITrump } from './trump.js?v=mxyb1veq';
 
 export function evaluateFiveCardBidStrength(hand5, settings = {}) {
   const bestSuit = chooseAITrump(hand5, settings);

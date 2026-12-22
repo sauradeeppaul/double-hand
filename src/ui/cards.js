@@ -1,6 +1,6 @@
-import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=20261220a';
-import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=20261220a';
-import { getLegalCards } from '../engine/rules.js?v=20261220a';
+import { RANK_LABEL, SUIT_COLOR, SUIT_SYMBOL } from '../engine/constants.js?v=mxyb1veq';
+import { getVisibleTrumpForPlayer } from '../engine/deck.js?v=mxyb1veq';
+import { getLegalCards } from '../engine/rules.js?v=mxyb1veq';
 
 export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = '', trumpHidden = false) {
   const isTrump = Boolean(trumpSuit && card.suit === trumpSuit);
@@ -31,15 +31,22 @@ export function createCardHTML(card, trumpSuit, extraClasses = '', extraAttrs = 
 export function renderPlayerHand(state, doc = document) {
   const container = doc.getElementById('player-hand');
   const hand = state.hands[0];
-  const isMyTurn = state.phase === 'playing' && state.currentTurn === 0 && !state.busy;
-  const legalIds = isMyTurn ? new Set(getLegalCards(state, 0).map(c => c.id)) : new Set();
+  const isMyPlayTurn = state.phase === 'playing' && state.currentTurn === 0 && !state.busy;
+  const isChoosingTrump = (state.phase === 'chooseTrump' || state.phase === 'chooseTrump13')
+    && state.trumpCaller === 0
+    && state.trump === null
+    && !state.busy;
+  const legalIds = isMyPlayTurn ? new Set(getLegalCards(state, 0).map(c => c.id)) : new Set();
   const visibleTrump = getVisibleTrumpForPlayer(state, 0);
   const trumpHiddenForCaller = Boolean(visibleTrump && !state.trumpRevealed);
 
   const renderCard = (card, idx) => {
     let cls = '';
     let dataAttr = '';
-    if (isMyTurn) {
+    if (isChoosingTrump) {
+      cls = 'playable';
+      dataAttr = `data-card-id="${card.id}"`;
+    } else if (isMyPlayTurn) {
       cls = legalIds.has(card.id) ? 'playable' : 'unplayable';
       dataAttr = `data-card-id="${card.id}"`;
     }

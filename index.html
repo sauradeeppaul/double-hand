@@ -65,7 +65,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles/main.css?v=20261220a" />
+  <link rel="stylesheet" href="./styles/main.css?v=mxyb1veq" />
 </head>
 <body class="felt-surface flex flex-col">
 
@@ -106,14 +106,14 @@
           <div class="flex items-center gap-1">
             <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
             <span class="text-emerald-200 font-medium">You</span>
-            <span id="score-us-points" class="font-extrabold text-white">0/70</span>
+            <span id="score-us-points" class="font-extrabold text-white">0/42</span>
             <span class="text-[9px] sm:text-[10px] text-emerald-300/80">(T:<span id="score-us-tricks">0</span>)</span>
           </div>
           <span class="text-white/25">|</span>
           <div class="flex items-center gap-1">
             <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-rose-400"></span>
             <span class="text-rose-200 font-medium">Opp</span>
-            <span id="score-them-points" class="font-extrabold text-white">0/70</span>
+            <span id="score-them-points" class="font-extrabold text-white">0/42</span>
             <span class="text-[9px] sm:text-[10px] text-rose-300/80">(T:<span id="score-them-tricks">0</span>)</span>
           </div>
         </div>
@@ -260,28 +260,13 @@
         </button>
       </div>
 
-      <!-- PHASE 2 OVERLAY: HIDDEN TRUMP SELECTION (RANG) -->
+      <!-- PHASE 2 OVERLAY: HIDDEN TRUMP CARD SELECTION (RANG) -->
       <div id="trump-selector" class="hidden absolute inset-x-2 top-1/2 -translate-y-1/2 max-w-md mx-auto px-4 py-3 rounded-2xl bg-emerald-950/95 border-2 border-amber-400/75 shadow-2xl text-center z-20 backdrop-blur-md">
-        <div class="text-amber-300 font-display font-bold text-base sm:text-lg mb-0.5">Place Hidden Trump (Rang)</div>
-        <p id="trump-selector-subtitle" class="text-[11px] sm:text-xs text-emerald-100/80 mb-2.5">Pick your strongest suit. It stays hidden and acts like a regular suit until opened.</p>
-        <div class="grid grid-cols-4 gap-2">
-          <button type="button" data-trump-suit="spades" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
-            <span class="text-2xl leading-none">♠</span>
-            <span class="text-[11px] mt-1">Spades</span>
-          </button>
-          <button type="button" data-trump-suit="hearts" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
-            <span class="text-2xl leading-none">♥</span>
-            <span class="text-[11px] mt-1">Hearts</span>
-          </button>
-          <button type="button" data-trump-suit="diamonds" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-rose-600 font-bold shadow flex flex-col items-center transition active:scale-95">
-            <span class="text-2xl leading-none">♦</span>
-            <span class="text-[11px] mt-1">Diamonds</span>
-          </button>
-          <button type="button" data-trump-suit="clubs" class="py-2 px-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 font-bold shadow flex flex-col items-center transition active:scale-95">
-            <span class="text-2xl leading-none">♣</span>
-            <span class="text-[11px] mt-1">Clubs</span>
-          </button>
-        </div>
+        <div class="text-amber-300 font-display font-bold text-base sm:text-lg mb-0.5">Hide 1 Card as Trump (Rang)</div>
+        <p id="trump-selector-subtitle" class="text-[11px] sm:text-xs text-emerald-100/85 mb-2.5">Tap any card in your hand below to hide it face-down. You'll play with 12 cards until Trump is opened.</p>
+        <button id="btn-hide-recommended" type="button" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-emerald-950 font-extrabold text-xs sm:text-sm shadow transition active:scale-95">
+          Hide Recommended Card
+        </button>
       </div>
 
       <!-- PHASE 3 OVERLAY: POST-DEAL 13 CLEAN SWEEP WINDOW -->
@@ -351,13 +336,13 @@
           <div class="text-xs text-emerald-300 font-semibold">Your Team (S & N)</div>
           <div id="summary-us-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
           <div class="text-[11px] text-emerald-200/70">tricks captured</div>
-          <div id="summary-us-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/70</div>
+          <div id="summary-us-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/42</div>
         </div>
         <div class="p-3 rounded-2xl bg-black/35 border border-rose-400/30">
           <div class="text-xs text-rose-300 font-semibold">Opponents (E & W)</div>
           <div id="summary-them-tricks" class="text-3xl font-extrabold text-white mt-1">0</div>
           <div class="text-[11px] text-rose-200/70">tricks captured</div>
-          <div id="summary-them-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/70</div>
+          <div id="summary-them-delta" class="text-[11px] font-bold text-amber-300 mt-1">+0 pts • Total: 0/42</div>
         </div>
       </div>
 
@@ -391,12 +376,12 @@
         <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
           <div>
             <div class="font-semibold text-white">Match Target Score</div>
-            <div class="text-xs text-slate-300 mt-0.5">Points required to win the match (default 70).</div>
+            <div class="text-xs text-slate-300 mt-0.5">Points required to win the match (default 42).</div>
           </div>
           <select id="opt-target-score" class="bg-slate-800 border border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white shrink-0">
-            <option value="52">52 pts (Short)</option>
-            <option value="70" selected>70 pts (Standard)</option>
-            <option value="100">100 pts (Long)</option>
+            <option value="42" selected>42 pts (Standard)</option>
+            <option value="52">52 pts (Medium)</option>
+            <option value="70">70 pts (Long)</option>
           </select>
         </div>
 
@@ -455,20 +440,20 @@
 
       <div class="space-y-3.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">1. Point Calling (8–13) & Split Deal</div>
-          4 players in 2 partnerships: <strong>You (South) & Partner (North)</strong> vs <strong>East & West</strong>. Everyone gets 5 cards first. Starting next to the Dealer, players call how many tricks (<strong>8 to 13</strong>) their team will win, or <strong>Pass</strong>. The high caller places the <strong>Hidden Trump (<em>Rang</em>)</strong>, and the remaining 8 cards are dealt. If the auction ended below 13, anyone may then override with a <strong>13 Clean Sweep</strong> call (±26 points) and place their own Hidden Trump.
+          <div class="font-bold text-amber-300 mb-1">1. Point Calling (8–13) &amp; 5 + 4 + 4 Deal</div>
+          4 players in 2 partnerships: <strong>You (South) &amp; Partner (North)</strong> vs <strong>East &amp; West</strong>. Everyone gets <strong>5 cards</strong> first. Starting next to the Dealer, players call how many tricks (<strong>8 to 13</strong>) their team will win, or <strong>Pass</strong>. The high caller physically <strong>hides 1 card face-down</strong> as Trump (<em>Rang</em>) and plays with <strong>12 cards</strong> until revealed. Then two more batches of <strong>4 cards</strong> are dealt (5 + 4 + 4). If the auction ended below 13, anyone may override with a <strong>13 Clean Sweep</strong> call (±26 points) and hide their own Trump card.
         </div>
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">2. Hidden Trump & Opening Trump</div>
-          Until revealed, the Hidden Trump suit acts <strong>completely as a regular suit</strong>. You must follow the led suit if you have it. When you are void in the led suit while Trump is still hidden, you may tap <strong>Open Trump</strong> to reveal <em>Rang</em> (if you open Trump, you must play a Trump card on that trick if you hold one), or discard to keep it hidden.
+          <div class="font-bold text-amber-300 mb-1">2. Hidden Trump Card &amp; Opening Trump</div>
+          Until revealed, the hidden card stays out of play and Trump acts like a regular suit. You must follow the led suit if able. When void in the led suit while Trump is hidden, any player (including the Caller) may tap <strong>Open Trump</strong> to reveal <em>Rang</em>—returning the hidden card to the Caller's hand (if you open Trump, you must play a Trump card on that trick if you hold one). If Trump stays <strong>hidden through Trick 12</strong>, the Caller's team automatically wins the round!
         </div>
         <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30">
-          <div class="font-bold text-amber-300 mb-1">3. The Double Hand Rule</div>
-          Winning 1 trick does <strong>not</strong> score it yet—it stays in the <strong>Unclaimed Pile</strong>. To sweep the pile for your team, the <strong>exact same individual player</strong> must win <strong>2 tricks in a row</strong>! Whoever wins the <strong>13th trick</strong> automatically sweeps any remaining unclaimed tricks.
+          <div class="font-bold text-amber-300 mb-1">3. The Double Hand Rule (After Reveal)</div>
+          Winning 1 trick does <strong>not</strong> score it yet—it stays in the <strong>Unclaimed Pile</strong>. <strong>Neither team can sweep before Trump is revealed</strong>; the pile keeps building. Once Trump is open, the <strong>exact same individual player</strong> must win <strong>2 tricks in a row</strong> to sweep the pile for their team! Whoever wins the <strong>13th trick</strong> automatically sweeps any remaining unclaimed tricks.
         </div>
         <div class="p-3 rounded-xl bg-white/5 border border-white/10">
-          <div class="font-bold text-amber-300 mb-1">4. Scoring & Match Target (70 Points)</div>
-          If the calling team captures at least their called tricks, they score <strong>+call</strong> points (for example, calling 9 scores <strong>+9</strong>); otherwise they lose <strong>-call</strong> points, while the other team stays at <strong>+0</strong>. A normal call of 13 in the auction scores <strong>+13</strong> or <strong>-13</strong>. Only the <strong>13 Clean Sweep override</strong> made after all 13 cards are dealt scores <strong>+26</strong> or <strong>-26</strong>. First team to reach <strong>70 points</strong> wins the match!
+          <div class="font-bold text-amber-300 mb-1">4. Scoring &amp; Match Target (42 Points)</div>
+          If the calling team captures at least their called tricks (or keeps Trump hidden through Trick 12), they score <strong>+call</strong> points; otherwise they lose <strong>-call</strong> points, while the other team stays at <strong>+0</strong>. A normal call of 13 in the auction scores <strong>±13</strong>; only the post-deal <strong>13 Clean Sweep override</strong> scores <strong>±26</strong>. First team to reach <strong>42 points</strong> wins the match!
         </div>
       </div>
 
@@ -513,6 +498,6 @@
       });
     })();
   </script>
-  <script type="module" src="./src/main.js?v=20261220a"></script>
+  <script type="module" src="./src/main.js?v=mxyb1veq"></script>
 </body>
 </html>

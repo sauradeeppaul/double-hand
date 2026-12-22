@@ -156,6 +156,11 @@ test('decideOpenTrump respects Caller secrecy, Defender discovery, partner strea
     state.streakPlayer = 1;
     state.streakCount = 1;
     state.unclaimedPile = 2;
+    assert.equal(decideOpenTrump(state, settings, 0).open, false);
+
+    state.unclaimedPile = 3;
+    state.tricksPlayed = 5;
+    state.hands[0] = [C('spades', 10), C('spades', 7), C('clubs', 4)];
     assert.equal(decideOpenTrump(state, settings, 0).open, true);
   }
 
@@ -331,10 +336,16 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
 
     assert.ok(state.bid >= 8 && state.bid <= 13);
 
-    // 2. Caller places hidden trump & remaining 8 cards are dealt
-    state.trump = chooseAITrump(state.hands[state.trumpCaller], settings);
+    // 2. Caller physically hides 1 card from first 5 & remaining 8 cards are dealt in 4 + 4 batches (5 + 4 + 4)
+    const hideSuit = chooseAITrump(state.hands[state.trumpCaller], settings);
+    const hideCandidates = state.hands[state.trumpCaller].filter(c => c.suit === hideSuit).sort((a, b) => a.rank - b.rank);
+    const hideCard = hideCandidates[0];
+    state.hands[state.trumpCaller] = state.hands[state.trumpCaller].filter(c => c.id !== hideCard.id);
+    state.hiddenTrumpCard = hideCard;
+    state.trump = hideCard.suit;
     state.trumpRevealed = false;
-    dealBatch(state.deck, state.hands, 8, (p) => getVisibleTrumpForPlayer(state, p));
+    dealBatch(state.deck, state.hands, 4, (p) => getVisibleTrumpForPlayer(state, p));
+    dealBatch(state.deck, state.hands, 4, (p) => getVisibleTrumpForPlayer(state, p));
 
     // 3. Post-deal 13 Clean Sweep check
     if (state.bid < 13) {
@@ -343,7 +354,11 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
         const check = evaluateCleanSweep13(state.hands[p], settings);
         if (check.shouldCall13) {
           applyCleanSweepCall(state, p);
-          state.trump = check.bestSuit;
+          const sweepCandidates = state.hands[p].filter(c => c.suit === check.bestSuit).sort((a, b) => a.rank - b.rank);
+          const sc = sweepCandidates[0];
+          state.hands[p] = state.hands[p].filter(c => c.id !== sc.id);
+          state.hiddenTrumpCard = sc;
+          state.trump = sc.suit;
           sortHandsForVisibility(state);
           break;
         }
@@ -351,10 +366,11 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
       }
     }
 
-    // 4. Play all 13 tricks with Hidden Trump & Open Trump decisions
+    // 4. Play tricks with Hidden Trump & Open Trump decisions (ends at Trick 12 if still hidden!)
     state.phase = 'playing';
     state.trickLeader = state.trumpCaller;
     state.currentTurn = state.trumpCaller;
+    let endedHidden = false;
 
     for (let t = 0; t < 13; t++) {
       if (game % 10 === 0 && t === 5) {
@@ -390,19 +406,61 @@ test('300 full randomized simulations with auction, hidden trump, 13 override, O
       state.currentTrick = [];
       state.trickLeader = out.winner;
       state.currentTurn = out.winner;
+      if (out.type === 'hiddenWin') {
+        endedHidden = true;
+        break;
+      }
     }
 
     if (state.trumpRevealed) trumpOpenedRounds += 1;
-    assert.equal(state.teamTricks[0] + state.teamTricks[1], 13);
+    assert.equal(state.teamTricks[0] + state.teamTricks[1], endedHidden ? 12 : 13);
     assert.equal(state.unclaimedPile, 0);
     for (let p = 0; p < 4; p++) {
-      assert.equal(state.hands[p].length, 0);
+      const expectedLeft = endedHidden && p !== state.trumpCaller ? 1 : 0;
+      assert.equal(state.hands[p].length, expectedLeft);
     }
 
     const summary = finishRoundState(state, settings);
+    if (endedHidden) assert.equal(summary.bidMade, true);
     const expectedStake = state.cleanSweepCalled ? 26 : summary.bid;
     assert.equal(Math.abs(summary.scoreDelta), expectedStake);
   }
 
   assert.ok(trumpOpenedRounds > 150, `Expected hidden trump to be opened in most rounds, got ${trumpOpenedRounds}/300`);
+});
+
+test('Team A balances suits away from lastLedSuit while Team B repeats depleted suits when trump is hidden', () => {
+  // Team A (Caller) prefers switching to a fresh suit instead of repeating lastLedSuit
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 0,
+      lastLedSuit: 'hearts',
+      currentTrick: []
+    });
+    for (const r of [2, 3, 4, 5, 6, 7, 8, 9]) state.playedBySuit.hearts.add(r);
+    state.hands[0] = [C('hearts', 10), C('hearts', 11), C('diamonds', 5), C('diamonds', 6)];
+    const rec = chooseSmartCard(state, settings, 0);
+    assert.equal(rec.card.suit, 'diamonds');
+  }
+
+  // Team B (Defender) repeats depleted lastLedSuit to force a void & expose Hidden Trump
+  {
+    const { state, settings } = setupState({
+      trump: 'spades',
+      trumpRevealed: false,
+      trumpCaller: 0,
+      callingTeam: 0,
+      currentTurn: 1,
+      lastLedSuit: 'hearts',
+      currentTrick: []
+    });
+    for (const r of [2, 3, 4, 5, 6, 7, 8, 9]) state.playedBySuit.hearts.add(r);
+    state.hands[1] = [C('hearts', 10), C('hearts', 11), C('diamonds', 5), C('diamonds', 6)];
+    const rec = chooseSmartCard(state, settings, 1);
+    assert.equal(rec.card.suit, 'hearts');
+  }
 });

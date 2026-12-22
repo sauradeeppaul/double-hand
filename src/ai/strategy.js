@@ -1,4 +1,4 @@
-import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=20261220a';
+import { MAX_BID, PLAYER_SHORT, RANK_LABEL, SUIT_NAME, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyb1veq';
 import {
   canOpenTrump,
   evaluateTrickWinner,
@@ -6,19 +6,19 @@ import {
   getLegalCards,
   getTeam,
   wouldTriggerAceBlock
-} from '../engine/rules.js?v=20261220a';
+} from '../engine/rules.js?v=mxyb1veq';
 import {
   getRemainingPlayersAfter,
   hasKnownCutThreat,
   isBossCard,
   isSafeAgainstOpponents,
   remainingUnseenInSuit
-} from './tracker.js?v=20261220a';
+} from './tracker.js?v=mxyb1veq';
 import {
   pickBestDiscard,
   pickBestLowLead,
   pickBestStreakLead
-} from './heuristics.js?v=20261220a';
+} from './heuristics.js?v=mxyb1veq';
 
 export function decideOpenTrump(state, settings, playerIdx) {
   if (!canOpenTrump(state, playerIdx)) {
@@ -50,10 +50,11 @@ export function decideOpenTrump(state, settings, playerIdx) {
     };
   }
 
-  // ROLE 1: THE TRUMP CALLER (knows state.trump)
+  // ROLE 1: THE TRUMP CALLER (knows state.trump and hiddenTrumpCard)
   if (playerIdx === state.trumpCaller) {
     const myTrumps = fullHand.filter(c => c.suit === state.trump);
-    if (myTrumps.length === 0) {
+    const hasHiddenCard = Boolean(state.hiddenTrumpCard && state.hiddenTrumpCard.suit === state.trump);
+    if (myTrumps.length === 0 && !hasHiddenCard) {
       return {
         open: false,
         reason: `Keep Trump hidden—you have no ${SUIT_NAME[state.trump]} cards left to cut with anyway.`
@@ -63,27 +64,23 @@ export function decideOpenTrump(state, settings, playerIdx) {
     if (partnerWinning && (isLastToPlay || isSafeAgainstOpponents(state, currentWinner.card, playerIdx, remainingOpps) || currentWinner.card.rank >= 13)) {
       return {
         open: false,
-        reason: `Your partner is winning this trick—stay hidden so opponents still don't know your Trump suit.`
+        reason: `Your partner is winning this trick—keep Trump hidden! Remember: staying hidden through Trick 12 wins the round automatically.`
       };
     }
 
-    const neededForContract = Math.max(1, state.bid - state.teamTricks[myTeam]);
-    const lateGamePush = state.tricksPlayed >= 7 && neededForContract > 0;
-    const bigPileFight = state.unclaimedPile >= 2;
-    const defendCleanSweep = state.bid === MAX_BID;
-
-    if (oppStreakWinning || bigPileFight || lateGamePush || defendCleanSweep) {
+    // Keeping Trump hidden through Trick 12 auto-wins the round, and nobody can sweep before reveal.
+    // Only open Trump proactively mid-round if opponents are taking over with a large pile and Caller holds real trump strength.
+    const bigMidGameFight = state.unclaimedPile >= 3 && state.tricksPlayed >= 3 && state.tricksPlayed <= 8 && myTrumps.length >= 2;
+    if (bigMidGameFight && !partnerWinning) {
       return {
         open: true,
-        reason: oppStreakWinning
-          ? `Open your Hidden Trump (${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]}) now to stop ${PLAYER_SHORT[state.streakPlayer]}'s sweep!`
-          : `Open your Hidden Trump (${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]}) now to cut and fight for the ${state.unclaimedPile + 1}-trick pile!`
+        reason: `Open your Hidden Trump (${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]}) to cut and seize lead control—you have strong trump depth to defend your call.`
       };
     }
 
     return {
       open: false,
-      reason: `Keep ${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]} hidden for now—the pile is small, so let opponents keep guessing.`
+      reason: `Keep ${SUIT_NAME[state.trump]} ${SUIT_SYMBOL[state.trump]} hidden! If it stays unrevealed through Trick 12, your team wins automatically.`
     };
   }
 
@@ -98,11 +95,11 @@ export function decideOpenTrump(state, settings, playerIdx) {
 
     return {
       open: true,
-      reason: `You're void in the led suit! Open Hidden Trump now to expose the Caller's Rang and contest this trick.`
+      reason: `You're void in the led suit! Open Hidden Trump now to expose the Caller's Rang—defenders cannot win if it stays hidden.`
     };
   }
 
-  // ROLE 3: CALLER'S PARTNER (doesn't know trump; tries not to expose Caller's secret too early unless urgent)
+  // ROLE 3: CALLER'S PARTNER (doesn't know trump; protect the Trick-12 hidden auto-win!)
   if (partnerWinning) {
     return {
       open: false,
@@ -110,20 +107,9 @@ export function decideOpenTrump(state, settings, playerIdx) {
     };
   }
 
-  const urgentPile = state.unclaimedPile >= 3 || (oppStreakWinning && state.unclaimedPile >= 1) || state.bid === MAX_BID;
-  const lateContractNeed = state.tricksPlayed >= 8 && state.teamTricks[myTeam] < state.bid;
-  if (urgentPile || lateContractNeed) {
-    return {
-      open: true,
-      reason: oppStreakWinning
-        ? `Open Hidden Trump to help break ${PLAYER_SHORT[state.streakPlayer]}'s sweep!`
-        : `Open Hidden Trump now—too many tricks are at stake to stay hidden.`
-    };
-  }
-
   return {
     open: false,
-    reason: `Let your partner keep Hidden Trump secret while the pile is still small.`
+    reason: `Keep your partner's Hidden Trump secret—nobody can sweep while hidden, and staying hidden through Trick 12 wins the round!`
   };
 }
 
@@ -182,25 +168,7 @@ export function chooseSmartCard(state, settings, playerIdx) {
       }
     }
 
-    // CALLER HIDDEN-TRUMP DRAIN TACTIC:
-    // While trump is hidden, leading our secret trump suit forces everyone to follow suit as a regular suit!
-    if (!state.trumpRevealed && playerIdx === state.trumpCaller && myTrumps.length >= 2 && trumpsOut > 0) {
-      const bossHiddenTrump = [...myTrumps].reverse().find(c => isBossCard(state, c, playerIdx));
-      if (bossHiddenTrump && (myTrumps.length >= 3 || legal.some(c => c.suit !== knownTrump && c.rank === 14))) {
-        return {
-          card: bossHiddenTrump,
-          reason: `Lead ${cardText(bossHiddenTrump)} from your hidden Trump suit—opponents must follow suit as a regular suit, draining their trumps before Rang is revealed!`
-        };
-      }
-      if (myTrumps.length >= 5) {
-        return {
-          card: myTrumps[0],
-          reason: `You hold ${myTrumps.length} hidden trumps—lead ${cardText(myTrumps[0])} to bleed opponents' trumps in disguise.`
-        };
-      }
-    }
-
-    // Draw trumps once revealed (or with overwhelming trump length)
+    // Draw trumps once revealed (or if Caller holds overwhelming 5+ trumps and no risk of losing control)
     if (state.trumpRevealed && myTrumps.length >= 4 && trumpsOut > 0) {
       const bossTrump = [...myTrumps].reverse().find(c => isBossCard(state, c, playerIdx));
       if (bossTrump) {
@@ -229,26 +197,41 @@ export function chooseSmartCard(state, settings, playerIdx) {
       const canFollowUp = hasKingFollow || hasMultipleAces || otherStrongWinners >= 1 || (state.tricksPlayed >= 4 && myTrumps.length >= 2);
       if (canFollowUp) {
         const note = hasKingFollow
-          ? ` You also hold the ${RANK_LABEL[13]}${SUIT_SYMBOL[ace.suit]} to threaten a Double Hand next trick.`
+          ? ` You also hold the ${RANK_LABEL[13]}${SUIT_SYMBOL[ace.suit]} to keep the lead next trick.`
           : '';
         return {
           card: ace,
-          reason: `Lead ${cardText(ace)} to start a streak while you have follow-up strength.${note}`
+          reason: `Lead ${cardText(ace)} to keep control of the lead.${note}`
         };
       }
     }
 
-    // Otherwise lead a smart low card (defenders target short suits to void & reveal;revealed play targets partner voids)
+    // Otherwise lead a smart low card:
+    // - While hidden, Team A balances suits (switches away from last led suit) to prevent voids
+    // - While hidden, Team B drains depleted/short suits to force voids & expose Hidden Trump
     const low = pickBestLowLead(state, legal, playerIdx);
     if (activeTrump && low.suit !== activeTrump && state.voids[partnerIdx].has(low.suit) && trumpsOut > 0 && !state.voids[partnerIdx].has(activeTrump)) {
       return { card: low, reason: `Lead ${cardText(low)}—your partner is known void in ${SUIT_NAME[low.suit]} and may cut with trump.` };
     }
-    if (!state.trumpRevealed && myTeam !== state.callingTeam) {
-      const suitCount = fullHand.filter(c => c.suit === low.suit).length;
-      if (suitCount <= 2 && low.rank <= 10) {
+    if (!state.trumpRevealed) {
+      if (myTeam !== state.callingTeam) {
+        const suitCount = fullHand.filter(c => c.suit === low.suit).length;
+        if (state.lastLedSuit === low.suit) {
+          return {
+            card: low,
+            reason: `Repeat ${SUIT_NAME[low.suit]} (${cardText(low)}) to drain that suit past 3 rounds and force a void to expose Hidden Trump!`
+          };
+        }
+        if (suitCount <= 2 && low.rank <= 10) {
+          return {
+            card: low,
+            reason: `Lead ${cardText(low)} from a short suit so you can run out of ${SUIT_NAME[low.suit]} and open Hidden Trump!`
+          };
+        }
+      } else if (state.lastLedSuit && low.suit !== state.lastLedSuit) {
         return {
           card: low,
-          reason: `Lead ${cardText(low)} from a short suit so you can run out of ${SUIT_NAME[low.suit]} and open Hidden Trump!`
+          reason: `Switch to ${SUIT_NAME[low.suit]} (${cardText(low)}) to keep suits balanced and delay voids so Hidden Trump stays secret!`
         };
       }
     }
@@ -374,7 +357,9 @@ export function chooseSmartCard(state, settings, playerIdx) {
           : pick;
         return {
           card: urgentPick,
-          reason: `${PLAYER_SHORT[state.streakPlayer]} is about to sweep ${pileAfterWin} trick${pileAfterWin > 1 ? 's' : ''}! Play ${cardText(urgentPick)} to break their streak.`
+          reason: state.trumpRevealed
+            ? `${PLAYER_SHORT[state.streakPlayer]} is about to sweep ${pileAfterWin} trick${pileAfterWin > 1 ? 's' : ''}! Play ${cardText(urgentPick)} to break their streak.`
+            : `${PLAYER_SHORT[state.streakPlayer]} already leads the streak—play ${cardText(urgentPick)} to take control of the lead and choose the next suit!`
         };
       }
     }

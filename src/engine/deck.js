@@ -1,4 +1,4 @@
-import { SUITS, RANKS } from './constants.js?v=20261220a';
+import { SUITS, RANKS } from './constants.js?v=mxyb1veq';
 
 export function createDeck(rng = Math.random) {
   const deck = [];
