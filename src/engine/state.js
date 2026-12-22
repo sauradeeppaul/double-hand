@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxyb1veq';
+import { DEFAULT_TARGET_SCORE, MIN_BID } from './constants.js?v=mxybmoyl';
 
 export function createSettings() {
   return {

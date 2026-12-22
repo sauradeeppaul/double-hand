@@ -52,3 +52,15 @@ export const TARGET_SCORE_OPTIONS = [42, 52, 70];
 export function cardText(card) {
   return `${RANK_LABEL[card.rank]}${SUIT_SYMBOL[card.suit]}`;
 }
+
+export function playerPossessive(playerIdx) {
+  return playerIdx === 0 ? 'Your' : `${PLAYER_SHORT[playerIdx]}'s`;
+}
+
+export function playerVerb(playerIdx, youForm, otherForm) {
+  return playerIdx === 0 ? youForm : otherForm;
+}
+
+export function teamVerb(teamIdx, usForm, themForm) {
+  return teamIdx === 0 ? usForm : themForm;
+}

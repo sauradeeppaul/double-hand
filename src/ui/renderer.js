@@ -6,11 +6,12 @@ import {
   PLAYER_SHORT,
   SUIT_NAME,
   SUIT_SYMBOL,
-  cardText
-} from '../engine/constants.js?v=mxyb1veq';
-import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxyb1veq';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxyb1veq';
-import { createCardHTML, renderPlayerHand } from './cards.js?v=mxyb1veq';
+  cardText,
+  playerVerb
+} from '../engine/constants.js?v=mxybmoyl';
+import { canOpenTrump, getMinNextBid } from '../engine/rules.js?v=mxybmoyl';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxybmoyl';
+import { createCardHTML, renderPlayerHand } from './cards.js?v=mxybmoyl';
 
 function renderTrumpHud(state, doc) {
   const trumpVal = doc.getElementById('hud-trump-value');
@@ -83,7 +84,7 @@ function renderOverlayPanels(state, doc) {
         const chip = doc.getElementById(`bid-chip-${p}`);
         if (!chip) continue;
         const val = state.bidding.bids[p];
-        const statusText = val === 'pass' ? 'Pass' : (val !== null ? `${val}` : '—');
+        const statusText = val === 'pass' ? 'Pass' : (val !== null ? `${val}` : '-');
         const isCurrent = state.bidding.currentBidder === p;
         chip.textContent = `${PLAYER_SHORT[p]}: ${statusText}`;
         chip.className = isCurrent
@@ -283,17 +284,18 @@ export function renderAll(state, settings, doc = document) {
 
   const streakInfo = doc.getElementById('pile-streak-info');
   if (state.streakPlayer !== null) {
+    const needsWord = playerVerb(state.streakPlayer, 'Need', 'Needs');
     if (!state.trumpRevealed) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔒 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount})</span> — Open Rang to sweep!`;
+      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔒 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount})</span>: Open Rang to sweep!`;
     } else if (state.aceBlocked && settings.noAcePickup) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}•A-Blk)</span> — Needs non-Ace!`;
+      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}•A-Blk)</span>: ${needsWord} non-Ace!`;
     } else if (settings.noAcePickup && state.tricksPlayed < 12) {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span> — Needs non-Ace!`;
+      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span>: ${needsWord} non-Ace!`;
     } else {
-      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span> — Needs 1 more!`;
+      streakInfo.innerHTML = `<span class="text-amber-300 font-bold">🔥 ${PLAYER_SHORT[state.streakPlayer]} (${state.streakCount}/2)</span>: ${needsWord} 1 more!`;
     }
   } else if (!state.trumpRevealed && state.trump) {
-    streakInfo.textContent = '🔒 Hidden — no sweeps yet';
+    streakInfo.textContent = '🔒 Hidden (no sweeps yet)';
   } else {
     streakInfo.textContent = 'No active streak';
   }

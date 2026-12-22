@@ -1,12 +1,12 @@
-import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxyb1veq';
-import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=mxyb1veq';
+import { RANK_LABEL, SUIT_SYMBOL, cardText } from '../engine/constants.js?v=mxybmoyl';
+import { getKnownTrump, getTeam, wouldTriggerAceBlock } from '../engine/rules.js?v=mxybmoyl';
 import {
   unseenHigherCount,
   remainingUnseenInSuit,
   isBossCard,
   hasKnownCutThreat,
   isSafeAgainstOpponents
-} from './tracker.js?v=mxyb1veq';
+} from './tracker.js?v=mxybmoyl';
 
 export function pickBestDiscard(state, cards, playerIdx) {
   const knownTrump = getKnownTrump(state, playerIdx);
@@ -212,7 +212,7 @@ export function pickBestStreakLead(state, settings, legal, playerIdx) {
     if (pick.unseenInSuit >= 3 || safeNonBlockedTrump.length === 0) {
       return {
         card: pick.c,
-        reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile—lead your boss ${cardText(pick.c)} to sweep safely!`
+        reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile. Lead your boss ${cardText(pick.c)} to sweep safely!`
       };
     }
   }
@@ -222,7 +222,7 @@ export function pickBestStreakLead(state, settings, legal, playerIdx) {
     const pick = safeNonBlockedTrump[0].c;
     return {
       card: pick,
-      reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile—lead your boss trump ${cardText(pick)} to guarantee the sweep!`
+      reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile. Lead your boss trump ${cardText(pick)} to guarantee the sweep!`
     };
   }
 
@@ -246,6 +246,6 @@ export function pickBestStreakLead(state, settings, legal, playerIdx) {
   }
   return {
     card: best,
-    reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile—lead ${cardText(best)} to contest the sweep!`
+    reason: `You hold a streak with ${state.unclaimedPile} trick(s) in the pile. Lead ${cardText(best)} to contest the sweep!`
   };
 }

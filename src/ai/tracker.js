@@ -1,4 +1,4 @@
-import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=mxyb1veq';
+import { getKnownTrump, nextPlayer } from '../engine/rules.js?v=mxybmoyl';
 
 function callerKnowsHiddenCard(state, playerIdx, suit, rank) {
   return (

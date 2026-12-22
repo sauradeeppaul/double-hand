@@ -6,15 +6,18 @@ import {
   SUIT_NAME,
   SUIT_SYMBOL,
   TEAM_NAMES,
-  cardText
-} from '../engine/constants.js?v=mxyb1veq';
+  cardText,
+  playerPossessive,
+  playerVerb,
+  teamVerb
+} from '../engine/constants.js?v=mxybmoyl';
 import {
   createDeck,
   dealBatch,
   getVisibleTrumpForPlayer,
   sortHandsForVisibility
-} from '../engine/deck.js?v=mxyb1veq';
-import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxyb1veq';
+} from '../engine/deck.js?v=mxybmoyl';
+import { resetMatchState, resetRoundState } from '../engine/state.js?v=mxybmoyl';
 import {
   applyAuctionAction,
   applyCardPlay,
@@ -27,10 +30,10 @@ import {
   nextPlayer,
   resolveTrickOutcome,
   revealHiddenTrump
-} from '../engine/rules.js?v=mxyb1veq';
-import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxyb1veq';
-import { chooseAITrumpCard } from '../ai/trump.js?v=mxyb1veq';
-import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxyb1veq';
+} from '../engine/rules.js?v=mxybmoyl';
+import { chooseAIBid, evaluateCleanSweep13 } from '../ai/bidding.js?v=mxybmoyl';
+import { chooseAITrumpCard } from '../ai/trump.js?v=mxybmoyl';
+import { chooseSmartCard, decideOpenTrump } from '../ai/strategy.js?v=mxybmoyl';
 
 export function createGameController({ state, settings, scheduler, ui, onSettingsChanged = null }) {
   function notifySettingsChanged() {
@@ -73,7 +76,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     ui.renderAll(state, settings);
     ui.setCoach(
-      `Round ${state.round}: ${PLAYER_NAMES[state.dealer]} deals 5 cards each. ${PLAYER_NAMES[firstBidder]} opens the point calling (8+).`
+      `Round ${state.round}: ${state.dealer === 0 ? 'You deal' : `${PLAYER_NAMES[state.dealer]} deals`} 5 cards each. ${firstBidder === 0 ? 'You open' : `${PLAYER_NAMES[firstBidder]} opens`} the point calling (8+).`
     );
     if (!(await scheduler.wait(450, token))) return;
 
@@ -141,7 +144,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.currentTurn = winner;
 
     if (forced) {
-      ui.showToast(`All passed — ${PLAYER_SHORT[winner]} takes the minimum call of ${bid}.`);
+      ui.showToast(`All passed: ${PLAYER_SHORT[winner]} ${playerVerb(winner, 'take', 'takes')} the minimum call of ${bid}.`);
     } else {
       ui.showToast(`${PLAYER_SHORT[winner]} won the call at ${bid} tricks!`);
     }
@@ -150,7 +153,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       state.busy = false;
       ui.renderAll(state, settings);
       ui.setCoach(
-        `You won the call at ${bid} tricks! Tap 1 card from your 5 cards to hide face-down as Trump (Rang)—you'll play with 12 until it opens.`
+        `You won the call at ${bid} tricks! Tap 1 card from your 5 cards to hide face-down as Trump (Rang). You will play with 12 until it opens.`
       );
     } else {
       state.busy = true;
@@ -265,7 +268,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     state.busy = false;
     ui.renderAll(state, settings);
     ui.setCoach(
-      `All 13 cards dealt! Start with ${PLAYER_SHORT[state.trumpCaller]}'s call of ${state.bid}, or call 13 Clean Sweep (±26 pts) to hide your own Trump card.`
+      `All 13 cards dealt! Start with ${playerPossessive(state.trumpCaller).toLowerCase()} call of ${state.bid}, or call 13 Clean Sweep (±26 pts) to hide your own Trump card.`
     );
   }
 
@@ -375,7 +378,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
       if (playerIdx === 0) {
         if (result.reason === 'must_play_trump') {
           ui.showToast(
-            `You opened Trump—you must play ${SUIT_NAME[result.trumpSuit]} ${SUIT_SYMBOL[result.trumpSuit]}!`
+            `You opened Trump. You must play ${SUIT_NAME[result.trumpSuit]} ${SUIT_SYMBOL[result.trumpSuit]}!`
           );
         } else if (result.reason === 'must_follow_suit') {
           ui.showToast(`You must follow suit (${SUIT_NAME[result.ledSuit]} ${SUIT_SYMBOL[result.ledSuit]})!`);
@@ -431,12 +434,13 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     const outcome = resolveTrickOutcome(state, settings);
     const { winner, winCard, winTeam } = outcome;
+    const winnerLabel = winner === 0 ? 'You' : PLAYER_NAMES[winner];
 
     if (outcome.type === 'hiddenWin') {
       const { callerTeam } = outcome;
-      ui.showBanner(`TRUMP STAYED HIDDEN! ${TEAM_NAMES[callerTeam].toUpperCase()} WINS!`, callerTeam === 0);
+      ui.showBanner(`TRUMP STAYED HIDDEN! ${TEAM_NAMES[callerTeam].toUpperCase()} ${teamVerb(callerTeam, 'WINS', 'WIN')}!`, callerTeam === 0);
       ui.setCoach(
-        `Trick 12 complete with Hidden Trump still unrevealed—${TEAM_NAMES[callerTeam]} automatically win the round!`
+        `Trick 12 complete with Hidden Trump still unrevealed. ${TEAM_NAMES[callerTeam]} automatically ${teamVerb(callerTeam, 'wins', 'win')} the round!`
       );
       if (!(await scheduler.wait(2100, token))) return;
       finishRound();
@@ -445,9 +449,9 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
 
     if (outcome.type === 'final13') {
       const { swept } = outcome;
-      ui.showBanner(`13TH TRICK! ${PLAYER_SHORT[winner]} sweeps ${swept}!`, winTeam === 0);
+      ui.showBanner(`13TH TRICK! ${PLAYER_SHORT[winner]} ${playerVerb(winner, 'sweep', 'sweeps')} ${swept}!`, winTeam === 0);
       ui.setCoach(
-        `${PLAYER_NAMES[winner]} won the final 13th trick and swept the remaining ${swept} trick${swept > 1 ? 's' : ''}!`
+        `${winnerLabel} won the final 13th trick and swept the remaining ${swept} trick${swept > 1 ? 's' : ''}!`
       );
       if (!(await scheduler.wait(2000, token))) return;
       finishRound();
@@ -455,35 +459,35 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     }
 
     if (outcome.type === 'hiddenStreak') {
-      ui.showToast(`Trump is hidden—no sweep yet! (${outcome.pileAfter} in pile)`);
+      ui.showToast(`Trump is hidden: no sweep yet! (${outcome.pileAfter} in pile)`);
       ui.setCoach(
-        `${PLAYER_NAMES[winner]} won ${outcome.streakCount} in a row, but Trump is still hidden! The ${outcome.pileAfter}-trick pile stays unclaimed until Rang is opened.`
+        `${winnerLabel} won ${outcome.streakCount} in a row, but Trump is still hidden! The ${outcome.pileAfter}-trick pile stays unclaimed until Rang is opened.`
       );
     } else if (outcome.type === 'aceBlocked') {
-      ui.showToast(`Ace Block! ${PLAYER_SHORT[winner]} won with an Ace—pile stays!`);
+      ui.showToast(`Ace Block! ${PLAYER_SHORT[winner]} won with an Ace, so the pile stays!`);
       ui.setCoach(
-        `House Rule (No Ace Pick-Up): ${PLAYER_NAMES[winner]} won with ${cardText(winCard)}, so the ${outcome.pileAfter}-trick pile stays! They keep the lead and streak until a non-Ace win.`
+        `House Rule (No Ace Pick-Up): ${winnerLabel} won with ${cardText(winCard)}, so the ${outcome.pileAfter}-trick pile stays! ${winner === 0 ? 'You keep' : 'They keep'} the lead and streak until a non-Ace win.`
       );
     } else if (outcome.type === 'doubleHand') {
       const { swept } = outcome;
       ui.showBanner(`DOUBLE HAND! ${PLAYER_SHORT[winner]} swept ${swept} trick${swept > 1 ? 's' : ''}!`, winTeam === 0);
       ui.setCoach(
-        `DOUBLE HAND! ${PLAYER_NAMES[winner]} won 2 tricks in a row and swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}!`
+        `DOUBLE HAND! ${winnerLabel} won 2 tricks in a row and swept ${swept} trick${swept > 1 ? 's' : ''} for ${TEAM_NAMES[winTeam]}!`
       );
       if (!(await scheduler.wait(1900, token))) return;
     } else {
       const { prevStreak, pileAfter } = outcome;
       if (prevStreak !== null && getTeam(prevStreak) === winTeam) {
         ui.setCoach(
-          `${PLAYER_NAMES[winner]} won with ${cardText(winCard)}. Since it wasn't ${PLAYER_SHORT[prevStreak]}, the streak transfers to ${PLAYER_SHORT[winner]} (${pileAfter} in pile).`
+          `${winnerLabel} won with ${cardText(winCard)}. Since it wasn't ${prevStreak === 0 ? 'you' : PLAYER_SHORT[prevStreak]}, the streak transfers to ${winner === 0 ? 'you' : PLAYER_SHORT[winner]} (${pileAfter} in pile).`
         );
       } else if (prevStreak !== null) {
         ui.setCoach(
-          `${PLAYER_NAMES[winner]} broke ${PLAYER_SHORT[prevStreak]}'s streak! ${PLAYER_SHORT[winner]} now has a 1-trick streak with ${pileAfter} in the pile.`
+          `${winnerLabel} broke ${playerPossessive(prevStreak).toLowerCase()} streak! ${winnerLabel} now ${playerVerb(winner, 'have', 'has')} a 1-trick streak with ${pileAfter} in the pile.`
         );
       } else {
         ui.setCoach(
-          `${PLAYER_NAMES[winner]} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile${state.trumpRevealed ? '—1 more win to sweep!' : ' (no sweeps until Trump opens).'}`
+          `${winnerLabel} won Trick ${state.tricksPlayed} with ${cardText(winCard)}. It moves to the Unclaimed Pile${state.trumpRevealed ? ': 1 more win to sweep!' : ' (no sweeps until Trump opens).'}`
         );
       }
     }
@@ -528,7 +532,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
         state.hintCardId = recCard.id;
         ui.renderPlayerHand(state);
         showHintFeedback(
-          `💡 Hint: Hide ${cardText(recCard)} face-down as Trump (${SUIT_NAME[recCard.suit]} ${SUIT_SYMBOL[recCard.suit]})—it sets your strongest trump suit while keeping your high cards playable.`
+          `💡 Hint: Hide ${cardText(recCard)} face-down as Trump (${SUIT_NAME[recCard.suit]} ${SUIT_SYMBOL[recCard.suit]}). It sets your strongest trump suit while keeping your high cards playable.`
         );
       }
       return;
@@ -562,7 +566,7 @@ export function createGameController({ state, settings, scheduler, ui, onSetting
     ui.syncCoachModeUI(settings.coachMode);
     notifySettingsChanged();
     if (announce && !settings.coachMode) {
-      ui.showToast('Coach hidden — tap "Coach: OFF" or Options anytime to turn it back on.');
+      ui.showToast('Coach hidden. Tap "Coach: OFF" or Options anytime to turn it back on.');
     }
   }
 

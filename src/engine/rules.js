@@ -4,7 +4,7 @@ import {
   MAX_BID,
   MIN_BID,
   PLAYER_NAMES
-} from './constants.js?v=mxyb1veq';
+} from './constants.js?v=mxybmoyl';
 
 export function getTeam(playerIdx) {
   return (playerIdx === 0 || playerIdx === 2) ? 0 : 1;

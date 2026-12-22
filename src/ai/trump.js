@@ -1,4 +1,4 @@
-import { SUITS } from '../engine/constants.js?v=mxyb1veq';
+import { SUITS } from '../engine/constants.js?v=mxybmoyl';
 
 export function chooseAITrump(hand, settings = {}) {
   const lengthBonus = [-100, 4, 16, 28, 42, 58, 74, 90, 108, 126, 144, 162, 180, 200];

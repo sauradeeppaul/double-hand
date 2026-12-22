@@ -1,7 +1,7 @@
-import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES, cardText } from '../engine/constants.js?v=mxyb1veq';
-import { getKnownTrump } from '../engine/rules.js?v=mxyb1veq';
-import { renderAll } from './renderer.js?v=mxyb1veq';
-import { renderPlayerHand } from './cards.js?v=mxyb1veq';
+import { DEFAULT_TARGET_SCORE, PLAYER_SHORT, SUIT_NAME, SUIT_SYMBOL, TEAM_NAMES, cardText, playerPossessive, teamVerb } from '../engine/constants.js?v=mxybmoyl';
+import { getKnownTrump } from '../engine/rules.js?v=mxybmoyl';
+import { renderAll } from './renderer.js?v=mxybmoyl';
+import { renderPlayerHand } from './cards.js?v=mxybmoyl';
 
 export function createUI(scheduler, doc = document) {
   function showToast(msg) {
@@ -113,11 +113,11 @@ export function createUI(scheduler, doc = document) {
     const callLabel = isCleanSweepBid ? '13 Clean Sweep' : `${bid} tricks`;
     const deltaStr = scoreDelta > 0 ? `+${scoreDelta}` : `${scoreDelta}`;
     if (endedHidden) {
-      subEl.textContent = `${callerName}'s Hidden Trump stayed secret through Trick 12 — ${TEAM_NAMES[callerTeam]} automatically win the call (${callLabel}) for ${deltaStr} points!`;
+      subEl.textContent = `${playerPossessive(callerPlayer)} Hidden Trump stayed secret through Trick 12. ${TEAM_NAMES[callerTeam]} automatically ${teamVerb(callerTeam, 'wins', 'win')} the call (${callLabel}) for ${deltaStr} points!`;
     } else {
       subEl.textContent = bidMade
-        ? `${callerName} called ${callLabel} and captured ${callerTricks} — ${TEAM_NAMES[callerTeam]} score ${deltaStr} points!`
-        : `${callerName} called ${callLabel} and captured ${callerTricks} — ${TEAM_NAMES[callerTeam]} take ${deltaStr} points (other team +0).`;
+        ? `${callerName} called ${callLabel} and captured ${callerTricks}. ${TEAM_NAMES[callerTeam]} ${teamVerb(callerTeam, 'scores', 'score')} ${deltaStr} points!`
+        : `${callerName} called ${callLabel} and captured ${callerTricks}. ${TEAM_NAMES[callerTeam]} ${teamVerb(callerTeam, 'takes', 'take')} ${deltaStr} points (other team +0).`;
     }
 
     doc.getElementById('summary-us-tricks').textContent = us;
@@ -136,7 +136,7 @@ export function createUI(scheduler, doc = document) {
 
     const cardDetail = hiddenTrumpCard ? ` (${cardText(hiddenTrumpCard)} hidden)` : '';
     const trumpNote = trumpSuit
-      ? `Trump (Rang): ${SUIT_SYMBOL[trumpSuit]} ${SUIT_NAME[trumpSuit]}${cardDetail} — ${trumpWasRevealed ? 'Opened' : 'Stayed Hidden'}. `
+      ? `Trump (Rang): ${SUIT_SYMBOL[trumpSuit]} ${SUIT_NAME[trumpSuit]}${cardDetail}, ${trumpWasRevealed ? 'Opened' : 'Stayed Hidden'}. `
       : '';
     doc.getElementById('summary-dealer-note').textContent = `${trumpNote}${dealerNote}`;
 
@@ -150,11 +150,11 @@ export function createUI(scheduler, doc = document) {
     const nonAceSuffix = (settings.noAcePickup && state.tricksPlayed < 12) ? ' with a non-Ace' : '';
     if (state.streakPlayer === 0) {
       if (!state.trumpRevealed) {
-        setCoach(`Your turn to lead! Piles don't sweep until Hidden Trump is opened—keep control${state.callingTeam === 0 ? ' and balance suits.' : ' and drain a suit to force a void!'}`);
+        setCoach(`Your turn to lead! Piles don't sweep until Hidden Trump is opened. Keep control${state.callingTeam === 0 ? ' and balance suits.' : ' and drain a suit to force a void!'}`);
       } else {
         setCoach(state.aceBlocked && settings.noAcePickup
-          ? `Your turn! Your streak is Ace-blocked (${state.unclaimedPile} in pile)—win${nonAceSuffix} to sweep!`
-          : `Your turn! You have a 1-trick streak—win this trick${nonAceSuffix} to sweep ${state.unclaimedPile + 1} tricks!`);
+          ? `Your turn! Your streak is Ace-blocked (${state.unclaimedPile} in pile). Win${nonAceSuffix} to sweep!`
+          : `Your turn! You have a 1-trick streak. Win this trick${nonAceSuffix} to sweep ${state.unclaimedPile + 1} tricks!`);
       }
     } else if (state.streakPlayer === 2) {
       setCoach(!state.trumpRevealed
@@ -163,7 +163,7 @@ export function createUI(scheduler, doc = document) {
     } else if (state.streakPlayer !== null) {
       const oppBlockNote = state.aceBlocked && settings.noAcePickup ? ' (needs a non-Ace win)' : '';
       setCoach(!state.trumpRevealed
-        ? `${PLAYER_SHORT[state.streakPlayer]} leads the streak (${state.unclaimedPile} in pile). No sweeps while hidden—win to control the next suit!`
+        ? `${PLAYER_SHORT[state.streakPlayer]} leads the streak (${state.unclaimedPile} in pile). No sweeps while hidden; win to control the next suit!`
         : `Watch out! ${PLAYER_SHORT[state.streakPlayer]} has a streak with ${state.unclaimedPile} in the pile${oppBlockNote}. Try to break it!`);
     } else if (state.currentTrick.length === 0) {
       setCoach(`Your turn to lead Trick ${state.tricksPlayed + 1}.`);

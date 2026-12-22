@@ -5,9 +5,9 @@ import {
   SUITS,
   SUIT_NAME,
   SUIT_SYMBOL
-} from '../engine/constants.js?v=mxyb1veq';
-import { getMinNextBid, getTeam } from '../engine/rules.js?v=mxyb1veq';
-import { chooseAITrump } from './trump.js?v=mxyb1veq';
+} from '../engine/constants.js?v=mxybmoyl';
+import { getMinNextBid, getTeam } from '../engine/rules.js?v=mxybmoyl';
+import { chooseAITrump } from './trump.js?v=mxybmoyl';
 
 export function evaluateFiveCardBidStrength(hand5, settings = {}) {
   const bestSuit = chooseAITrump(hand5, settings);
@@ -73,13 +73,13 @@ export function chooseAIBid(state, settings, playerIdx) {
         type: 'bid',
         amount: minBid,
         bestSuit,
-        reason: `Your 5 cards are very strong in ${SUIT_NAME[bestSuit]} ${SUIT_SYMBOL[bestSuit]}—raise ${PLAYER_SHORT[partnerIdx]}'s call to ${minBid} for higher points.`
+        reason: `Your 5 cards are very strong in ${SUIT_NAME[bestSuit]} ${SUIT_SYMBOL[bestSuit]}. Raise ${PLAYER_SHORT[partnerIdx]}'s call to ${minBid} for higher points.`
       };
     }
     return {
       type: 'pass',
       bestSuit,
-      reason: `${PLAYER_SHORT[partnerIdx]} already holds the call at ${auction.highBid}—Pass to keep a safe target and let them place Hidden Trump.`
+      reason: `${PLAYER_SHORT[partnerIdx]} already holds the call at ${auction.highBid}. Pass to keep a safe target and let them place Hidden Trump.`
     };
   }
 
@@ -106,8 +106,8 @@ export function chooseAIBid(state, settings, playerIdx) {
     type: 'pass',
     bestSuit,
     reason: auction.highBid > 0
-      ? `Pass—calling ${minBid} is risky with these 5 cards (estimated ~${Math.max(6, Math.round(estimatedTricks))} tricks).`
-      : `Pass—your first 5 cards are light, so let your partner or opponents open the calling.`
+      ? `Pass: calling ${minBid} is risky with these 5 cards (estimated ~${Math.max(6, Math.round(estimatedTricks))} tricks).`
+      : `Pass: your first 5 cards are light, so let your partner or opponents open the calling.`
   };
 }
 
@@ -151,8 +151,8 @@ export function evaluateCleanSweep13(hand13, settings = {}) {
     shouldCall13: canSweepAll,
     bestSuit,
     reason: canSweepAll
-      ? `Powerhouse 13-card hand (${trumps.length} ${SUIT_NAME[bestSuit]} ${SUIT_SYMBOL[bestSuit]} headed by top honors and no uncovered side losers)—worth calling 13 Clean Sweep (±26 pts)!`
-      : `Keep the current call—calling 13 risks -26 points if opponents sweep even 1 trick.`
+      ? `Powerhouse 13-card hand (${trumps.length} ${SUIT_NAME[bestSuit]} ${SUIT_SYMBOL[bestSuit]} headed by top honors and no uncovered side losers). Worth calling 13 Clean Sweep (±26 pts)!`
+      : `Keep the current call. Calling 13 risks -26 points if opponents sweep even 1 trick.`
   };
 }
 
